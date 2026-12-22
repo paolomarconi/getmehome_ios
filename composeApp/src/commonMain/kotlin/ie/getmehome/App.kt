@@ -10,12 +10,10 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,10 +21,10 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import ie.getmehome.data.LatLon
 import ie.getmehome.data.RouteInfo
+import ie.getmehome.ui.GetMeHomeTheme
 import ie.getmehome.ui.HomeTab
 import ie.getmehome.ui.MapTab
 import ie.getmehome.ui.PlanScreen
@@ -35,18 +33,6 @@ import ie.getmehome.ui.SavedTab
 import ie.getmehome.ui.SearchTab
 import ie.getmehome.ui.SettingsTab
 import ie.getmehome.ui.StopScreen
-
-/** The colours of the Android app and the website. */
-private val GetMeHomeColors = lightColorScheme(
-    primary = Color(0xFF1E6FD9),
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFD9E7FB),
-    onPrimaryContainer = Color(0xFF0B2F63),
-    secondary = Color(0xFFFFB300),
-    onSecondary = Color(0xFF2B1D00),
-    secondaryContainer = Color(0xFFFFE8B0),
-    onSecondaryContainer = Color(0xFF2B1D00),
-)
 
 enum class Tab(val label: String, val icon: ImageVector) {
     MAP("Map", Icons.Filled.Place),
@@ -83,7 +69,7 @@ class Navigator {
 fun App() {
     val nav = androidx.compose.runtime.remember { Navigator() }
     LaunchedEffect(Unit) { AppState.chooseCityAtLaunch() }
-    MaterialTheme(colorScheme = GetMeHomeColors) {
+    GetMeHomeTheme {
         Scaffold(
             bottomBar = {
                 NavigationBar {

@@ -130,7 +130,7 @@ private class MapController : NSObject(), MKMapViewDelegateProtocol {
         view.annotation = viewForAnnotation
         when (viewForAnnotation) {
             is StopPin -> {
-                view.markerTintColor = UIColor(red = 0.118, green = 0.435, blue = 0.851, alpha = 1.0) // #1E6FD9
+                view.markerTintColor = UIColor(red = 0.0, green = 0.475, blue = 0.420, alpha = 1.0) // #00796B, the theme's teal
                 view.glyphText = null
                 view.displayPriority = 500f
                 view.canShowCallout = false

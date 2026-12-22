@@ -1,17 +1,22 @@
 package ie.getmehome.ui
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -21,12 +26,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import ie.getmehome.AppState
@@ -42,57 +49,90 @@ fun SavedTab(nav: Navigator) {
     val city by AppState.prefs.activeCity.collectAsState()
     val favIds by AppState.prefs.favStops.collectAsState()
     val places by AppState.prefs.places.collectAsState()
+    val version by AppState.repo.version.collectAsState()
     var stops by remember(favIds, city) { mutableStateOf<List<StopInfo>>(emptyList()) }
-    LaunchedEffect(favIds, city) { stops = favIds.mapNotNull { AppState.repo.stop(it) } }
+    LaunchedEffect(favIds, city, version) { stops = favIds.mapNotNull { AppState.repo.stop(it) } }
 
     Box(Modifier.fillMaxSize()) {
+        // Each city's landmark artwork, faded behind the list, with the page colour washing over the top
+        // so the title stays easy to read in light and dark mode.
+        val surface = MaterialTheme.colorScheme.surface
         Image(
             painterResource(city.backdrop),
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().alpha(0.12f),
+            alpha = if (isSystemInDarkTheme()) 0.22f else 0.18f,
+            modifier = Modifier.fillMaxSize(),
         )
-        LazyColumn(Modifier.fillMaxSize()) {
-            item { TitleBar("Saved in ${city.label}") }
-            item { SectionTitle("Places") }
-            if (places.isEmpty()) {
-                item { Hint("Plan a journey to somewhere and tap the star to save it here.") }
-            }
-            items(places, key = { it.id }) { p ->
-                Row(
-                    Modifier.fillMaxWidth().clickable { planTo(nav, LatLon(p.lat, p.lon), p.name) }.padding(start = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
-                        Text(p.name, style = MaterialTheme.typography.bodyLarge)
-                        Text(p.address, style = MaterialTheme.typography.bodySmall, maxLines = 1,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    IconButton(onClick = { AppState.prefs.removePlace(p.id) }) {
-                        Icon(Icons.Filled.Delete, contentDescription = "Remove ${p.name}")
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(0f to surface, 0.35f to surface.copy(alpha = 0.6f), 1f to Color.Transparent)
+            )
+        )
+        Refreshable(onRefresh = { AppState.repo.refresh() }) {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+                item { TitleBar("Saved in ${city.label}") }
+                item { SectionTitle("Places") }
+                item {
+                    SectionCard {
+                        if (places.isEmpty()) Hint("Plan a journey to somewhere and tap the star to save it here.")
+                        places.forEachIndexed { i, p ->
+                            key(p.id) {
+                                if (i > 0) HorizontalDivider()
+                                Row(
+                                    Modifier.fillMaxWidth().clickable { planTo(nav, LatLon(p.lat, p.lon), p.name) }.padding(start = 16.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
+                                        Text(p.name, style = MaterialTheme.typography.bodyLarge)
+                                        Text(p.address, style = MaterialTheme.typography.bodySmall, maxLines = 1,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    IconButton(onClick = { AppState.prefs.removePlace(p.id) }) {
+                                        Icon(Icons.Filled.Delete, contentDescription = "Remove ${p.name}")
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
-                HorizontalDivider()
-            }
-            item { SectionTitle("Stops") }
-            if (favIds.isEmpty()) {
-                item { Hint("Open a stop and tap the star to keep it here, with its next departures one tap away.") }
-            }
-            items(stops, key = { it.gtfsId }) { s ->
-                Column(Modifier.fillMaxWidth().clickable { nav.open(Screen.Stop(s.gtfsId)) }.padding(16.dp, 12.dp)) {
-                    Text(s.name, style = MaterialTheme.typography.bodyLarge)
-                    if (s.code.isNotBlank()) Text("Stop ${s.code}", style = MaterialTheme.typography.bodySmall)
+                item { SectionTitle("Stops") }
+                item {
+                    SectionCard {
+                        if (favIds.isEmpty()) Hint("Open a stop and tap the star to keep it here, with its next departures one tap away.")
+                        stops.forEachIndexed { i, s ->
+                            key(s.gtfsId) {
+                                if (i > 0) HorizontalDivider()
+                                Column(Modifier.fillMaxWidth().clickable { nav.open(Screen.Stop(s.gtfsId)) }.padding(16.dp, 12.dp)) {
+                                    Text(s.name, style = MaterialTheme.typography.bodyLarge)
+                                    if (s.code.isNotBlank()) Text("Stop ${s.code}", style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
                 }
-                HorizontalDivider()
-            }
-            item {
-                Text(
-                    "Artwork: ${city.landmark}",
-                    Modifier.padding(16.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                item {
+                    Text(
+                        "Artwork: ${city.landmark}",
+                        Modifier.padding(16.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }
+}
+
+/** Solid card behind each list, so the city artwork never shows through the text. */
+@Composable
+private fun SectionCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val dark = isSystemInDarkTheme()
+    Card(
+        modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = with(MaterialTheme.colorScheme) { if (dark) surfaceContainer else surfaceContainerLowest },
+        ),
+        content = content,
+    )
 }

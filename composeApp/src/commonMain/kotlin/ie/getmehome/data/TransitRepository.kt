@@ -29,6 +29,9 @@ class TransitRepository(private val api: ApiClient = ApiClient()) {
 
     fun retry() { _version.value = _version.value + 1 }
 
+    /** Pull to refresh: checks the server (updating [error]), then has every screen reload. */
+    suspend fun refresh() { meta(); retry() }
+
     var city: City = City.DUBLIN
         private set
 
@@ -140,7 +143,8 @@ class TransitRepository(private val api: ApiClient = ApiClient()) {
         api.get(path("routes", routeGtfsId, "stops")).arr("stops").objects().map { it.toStop() }
     }
 
-    suspend fun departures(stopGtfsId: String, limit: Int = 40): List<LiveDeparture> = call(emptyList()) {
+    /** The next departures at a stop, or null if they couldn't be loaded (an empty list means there really are none). */
+    suspend fun departures(stopGtfsId: String, limit: Int = 40): List<LiveDeparture>? = call(null) {
         api.get(path("stops", stopGtfsId, "departures"), mapOf("limit" to "$limit"))
             .arr("departures").objects().map { d ->
                 LiveDeparture(
