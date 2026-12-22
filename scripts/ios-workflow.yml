@@ -26,6 +26,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Compiles the shared screens and data code on Linux. It needs no Mac, so it still catches code errors
+  # when GitHub has no Mac free for the build below.
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compile the shared code
+        run: |
+          chmod +x gradlew
+          ./gradlew :composeApp:compileKotlinDesktop
+
   build:
     # macos-15 rather than macos-26: GitHub kept cancelling macos-26 jobs after 15 minutes in the queue
     # ("not acquired by Runner"). The macos-15 image also has Xcode 26, which the next step selects.
