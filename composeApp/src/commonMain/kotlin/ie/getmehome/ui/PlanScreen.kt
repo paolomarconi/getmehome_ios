@@ -1,21 +1,30 @@
 package ie.getmehome.ui
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import ie.getmehome.AppState
 import ie.getmehome.Navigator
 import ie.getmehome.Screen
@@ -86,64 +96,129 @@ fun PlanScreen(target: Screen.Plan, nav: Navigator) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         val r = result
-        when {
-            r == null -> Hint("Planning...")
-            r.alreadyHome -> Hint("You're already there!")
-            r.options.isEmpty() -> Hint(r.message ?: "No journeys found right now.")
-            else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp)) {
-                items(r.options, key = { it.id }) { option -> OptionCard(option, nav) }
-                item {
-                    Text(
-                        city.fareNote ?: "Fares are estimates for a TFI Leap Card.",
-                        Modifier.padding(8.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun OptionCard(o: JourneyOption, nav: Navigator) {
-    Card(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "${Time.clock(o.leaveEpoch)} – ${Time.clock(o.arriveEpoch)}",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f),
-                )
-                Text("${o.durationMin} min", style = MaterialTheme.typography.titleMedium)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                o.labels.forEach { AssistChip(onClick = {}, label = { Text(it) }) }
-            }
-            Text(
-                "Leave in ${Time.dueText(o.leaveEpoch).lowercase()} · ${o.fare.text}" +
-                    (if (o.transfers > 0) " · ${o.transfers} change${if (o.transfers > 1) "s" else ""}" else ""),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            o.legs.forEach { leg ->
-                when (leg) {
-                    is LegView.Walk -> WalkLeg(leg)
-                    is LegView.Ride -> Row(verticalAlignment = Alignment.CenterVertically) {
-                        RouteBadge(leg.route?.shortName ?: "", leg.route,
-                            Modifier.clickable { leg.route?.let { nav.open(Screen.Route(it.gtfsId)) } })
-                        Spacer(Modifier.width(10.dp))
-                        Column {
-                            Text("${Time.clock(leg.depEpoch)} ${leg.from?.name.orEmpty()}", style = MaterialTheme.typography.bodyMedium)
+        Refreshable(onRefresh = { refresh++ }) {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp)) {
+                when {
+                    r == null -> item {
+                        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(12.dp))
+                            Text("Working out the best ways to $shortName…")
+                        }
+                        JourneyPlaceholders()
+                    }
+                    r.alreadyHome -> item { Hint("You're already there!") }
+                    r.options.isEmpty() -> item { Hint(r.message ?: "No journeys found right now.") }
+                    else -> {
+                        items(r.options, key = { it.id }) { option -> JourneyCard(option, nav) }
+                        item {
                             Text(
-                                "towards ${leg.headsign} · ${leg.stops} stop${if (leg.stops == 1) "" else "s"} · " +
-                                    "off at ${leg.to?.name.orEmpty()} ${Time.clock(leg.arrEpoch)}",
+                                city.fareNote ?: "Fares are estimates for a TFI Leap Card.",
+                                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** For the one-line summary: back-to-back walks (out of a station, then down the street) count as one. */
+internal fun mergeWalks(legs: List<LegView>): List<LegView> = legs.fold(emptyList()) { done, leg ->
+    val last = done.lastOrNull()
+    if (leg is LegView.Walk && last is LegView.Walk) {
+        done.dropLast(1) + leg.copy(minutes = last.minutes + leg.minutes, meters = last.meters + leg.meters, from = last.from)
+    } else done + leg
+}
+
+/** One way to get there: times and fare, a strip of its legs, and the steps on tap. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun JourneyCard(o: JourneyOption, nav: Navigator) {
+    var expanded by remember(o.id) { mutableStateOf(false) }
+    val leaveIn = ((o.leaveEpoch - Time.nowEpoch()) / 60).toInt()
+
+    Card(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).animateContentSize().clickable { expanded = !expanded },
+        colors = if ("Fastest" in o.labels) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+        else CardDefaults.cardColors(),
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (o.labels.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    o.labels.forEach { label ->
+                        Box(
+                            Modifier.background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50))
+                                .padding(horizontal = 10.dp, vertical = 3.dp),
+                        ) { Text(label, color = MaterialTheme.colorScheme.onPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                    }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "${Time.clock(o.leaveEpoch)} → ${Time.clock(o.arriveEpoch)}",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(o.fare.text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("${o.durationMin} min", style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            // Leg strip: 🚶 6 › [65B] › 🚶 3
+            FlowRow(verticalArrangement = Arrangement.Center, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                mergeWalks(o.legs).forEachIndexed { i, leg ->
+                    if (i > 0) Text("›", Modifier.align(Alignment.CenterVertically), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    when (leg) {
+                        is LegView.Walk -> Text("🚶 ${leg.minutes}", Modifier.align(Alignment.CenterVertically),
+                            style = MaterialTheme.typography.bodyMedium)
+                        is LegView.Ride -> RouteBadge(leg.route?.shortName ?: "?", leg.route, Modifier.align(Alignment.CenterVertically))
+                    }
+                }
+            }
+            val walkMin = (o.walkSeconds + 59) / 60
+            Text(
+                buildString {
+                    append(
+                        when {
+                            o.rides == 0 -> "Walk all the way"
+                            leaveIn <= 0 -> "Leave now"
+                            leaveIn < 120 -> "Leave in $leaveIn min"
+                            else -> "Leave at ${Time.clock(o.leaveEpoch)}"
+                        }
+                    )
+                    append(" · walk $walkMin min")
+                    if (o.rides > 0) append(" · ${if (o.transfers == 0) "direct" else "${o.transfers} change${if (o.transfers > 1) "s" else ""}"}")
+                },
+                style = MaterialTheme.typography.bodyMedium,
+            )
+
+            if (expanded) {
+                o.legs.forEach { leg ->
+                    when (leg) {
+                        is LegView.Walk -> WalkLeg(leg)
+                        is LegView.Ride -> Row(verticalAlignment = Alignment.CenterVertically) {
+                            RouteBadge(leg.route?.shortName ?: "?", leg.route,
+                                Modifier.clickable(enabled = leg.route != null) { leg.route?.let { nav.open(Screen.Route(it.gtfsId)) } })
+                            Spacer(Modifier.width(10.dp))
+                            Column {
+                                Text("${Time.clock(leg.depEpoch)} ${leg.from?.name.orEmpty()}", style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    "towards ${leg.headsign} · ${leg.stops} stop${if (leg.stops == 1) "" else "s"} · " +
+                                        "off at ${leg.to?.name.orEmpty()} ${Time.clock(leg.arrEpoch)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
+                Text("Tap for step-by-step", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

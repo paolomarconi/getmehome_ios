@@ -1,10 +1,10 @@
 package ie.getmehome.data
 
-import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 
 /** Clock times for the cities (Ireland and Britain keep the same clock all year). */
 object Time {
@@ -14,6 +14,7 @@ object Time {
     fun nowEpoch(): Long = Clock.System.now().epochSeconds
 
     /** 14:05 */
+    @OptIn(ExperimentalTime::class)
     fun clock(epochSec: Long): String {
         val t = Instant.fromEpochSeconds(epochSec).toLocalDateTime(zone)
         return "${t.hour.toString().padStart(2, '0')}:${t.minute.toString().padStart(2, '0')}"
