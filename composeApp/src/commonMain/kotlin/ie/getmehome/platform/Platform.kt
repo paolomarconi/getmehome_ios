@@ -1,0 +1,44 @@
+package ie.getmehome.platform
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import ie.getmehome.data.LatLon
+import ie.getmehome.data.MapBox
+import ie.getmehome.data.Place
+import ie.getmehome.data.StopInfo
+import ie.getmehome.data.VehicleInfo
+
+/** What each platform provides itself: iPhone (Core Location, MapKit, Safari) or the desktop test window. */
+
+/** "iPhone" or "desktop", for wording. */
+expect val platformName: String
+
+/** The phone's position, asking for permission the first time; null if refused or not found within ~15 s. */
+expect suspend fun currentLocation(): LatLon?
+
+/** Addresses, landmarks and shops matching [query], near [near] (Apple Maps search on iPhone). */
+expect suspend fun searchPlaces(query: String, near: LatLon): List<Place>
+
+/** Opens a web page in the browser. */
+expect fun openUrl(url: String)
+
+/** A pin to show on the map, besides stops and vehicles (e.g. the destination). */
+data class MapPin(val lat: Double, val lon: Double, val title: String)
+
+/**
+ * The map: Apple Maps on iPhone. Shows [stops] (tap one to open it), live [vehicles], and the user's position.
+ * [onVisibleBoxChanged] reports the visible area after the user moves the map, so the stops in view can load.
+ * When [centre] changes the map moves there.
+ */
+@Composable
+expect fun TransitMap(
+    modifier: Modifier,
+    centre: LatLon,
+    centreKey: Int,
+    stops: List<StopInfo>,
+    vehicles: List<VehicleInfo>,
+    vehicleLabel: String,
+    pins: List<MapPin>,
+    onStopClick: (StopInfo) -> Unit,
+    onVisibleBoxChanged: (MapBox) -> Unit,
+)

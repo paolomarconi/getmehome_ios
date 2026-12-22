@@ -1,0 +1,141 @@
+package ie.getmehome.data
+
+import com.russhwolf.settings.Settings
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.put
+
+data class HomePlace(val lat: Double, val lon: Double, val label: String)
+
+/** A saved destination ("Work", "Gran's"), per city. */
+data class SavedPlace(val id: String, val name: String, val lat: Double, val lon: Double, val address: String)
+
+/**
+ * Everything the app remembers on this phone (iOS: UserDefaults), the same choices as the Android app: the city,
+ * home per city, fare type, favourite stops and saved places per city.
+ */
+class Prefs(private val s: Settings = Settings()) {
+
+    private fun key(base: String, city: City) = if (city == City.DUBLIN) base else "${base}_${city.id}"
+
+    // ---- city ---------------------------------------------------------------------------------------------
+    private val _cityPreference = MutableStateFlow(s.getString(KEY_CITY_PREF, CITY_AUTO))
+    /** "auto" = nearest city each time the app opens; otherwise a city id. */
+    val cityPreference: StateFlow<String> = _cityPreference.asStateFlow()
+
+    fun setCityPreference(value: String) {
+        _cityPreference.value = value
+        s.putString(KEY_CITY_PREF, value)
+    }
+
+    private val _activeCity = MutableStateFlow(City.byId(s.getStringOrNull(KEY_LAST_CITY)) ?: City.DUBLIN)
+    val activeCity: StateFlow<City> = _activeCity.asStateFlow()
+
+    fun setActiveCity(city: City) {
+        _activeCity.value = city
+        s.putString(KEY_LAST_CITY, city.id)
+        _home.value = readHome(city)
+        _favStops.value = readList(key(KEY_FAV_STOPS, city))
+        _places.value = readPlaces(city)
+    }
+
+    // ---- home ---------------------------------------------------------------------------------------------
+    private val _home = MutableStateFlow(readHome(_activeCity.value))
+    /** Home in the active city. */
+    val home: StateFlow<HomePlace?> = _home.asStateFlow()
+
+    fun setHome(place: HomePlace?) {
+        val c = _activeCity.value
+        _home.value = place
+        if (place == null) {
+            listOf(KEY_HOME_LAT, KEY_HOME_LON, KEY_HOME_LABEL).forEach { s.remove(key(it, c)) }
+        } else {
+            s.putString(key(KEY_HOME_LAT, c), place.lat.toString())
+            s.putString(key(KEY_HOME_LON, c), place.lon.toString())
+            s.putString(key(KEY_HOME_LABEL, c), place.label)
+        }
+    }
+
+    private fun readHome(city: City): HomePlace? {
+        val lat = s.getStringOrNull(key(KEY_HOME_LAT, city))?.toDoubleOrNull() ?: return null
+        val lon = s.getStringOrNull(key(KEY_HOME_LON, city))?.toDoubleOrNull() ?: return null
+        return HomePlace(lat, lon, s.getString(key(KEY_HOME_LABEL, city), "Home"))
+    }
+
+    // ---- fare type ----------------------------------------------------------------------------------------
+    private val _fareCategory = MutableStateFlow(
+        FareCategory.entries.firstOrNull { it.name == s.getStringOrNull(KEY_FARE) } ?: FareCategory.ADULT
+    )
+    val fareCategory: StateFlow<FareCategory> = _fareCategory.asStateFlow()
+
+    fun setFareCategory(c: FareCategory) {
+        _fareCategory.value = c
+        s.putString(KEY_FARE, c.name)
+    }
+
+    // ---- favourite stops ----------------------------------------------------------------------------------
+    private val _favStops = MutableStateFlow(readList(key(KEY_FAV_STOPS, _activeCity.value)))
+    /** Favourite stop ids in the active city. */
+    val favStops: StateFlow<List<String>> = _favStops.asStateFlow()
+
+    fun toggleFavStop(stopId: String) {
+        val now = _favStops.value.let { if (stopId in it) it - stopId else it + stopId }
+        _favStops.value = now
+        writeList(key(KEY_FAV_STOPS, _activeCity.value), now)
+    }
+
+    private fun readList(k: String): List<String> =
+        runCatching { Json.parseToJsonElement(s.getString(k, "[]")).jsonArray.strings() }.getOrDefault(emptyList())
+
+    private fun writeList(k: String, items: List<String>) =
+        s.putString(k, JsonArray(items.map { JsonPrimitive(it) }).toString())
+
+    // ---- saved places -------------------------------------------------------------------------------------
+    private val _places = MutableStateFlow(readPlaces(_activeCity.value))
+    val places: StateFlow<List<SavedPlace>> = _places.asStateFlow()
+
+    fun addPlace(place: SavedPlace) {
+        val now = _places.value.filterNot { it.id == place.id } + place
+        _places.value = now
+        writePlaces(now)
+    }
+
+    fun removePlace(id: String) {
+        val now = _places.value.filterNot { it.id == id }
+        _places.value = now
+        writePlaces(now)
+    }
+
+    private fun readPlaces(city: City): List<SavedPlace> = runCatching {
+        Json.parseToJsonElement(s.getString(key(KEY_PLACES, city), "[]")).jsonArray.objects().map {
+            SavedPlace(it.str("id"), it.str("name"), it.dbl("lat"), it.dbl("lon"), it.str("address"))
+        }
+    }.getOrDefault(emptyList())
+
+    private fun writePlaces(items: List<SavedPlace>) {
+        val json = JsonArray(items.map { p ->
+            buildJsonObject {
+                put("id", p.id); put("name", p.name); put("lat", p.lat); put("lon", p.lon); put("address", p.address)
+            }
+        })
+        s.putString(key(KEY_PLACES, _activeCity.value), json.toString())
+    }
+
+    companion object {
+        const val CITY_AUTO = "auto"
+        private const val KEY_CITY_PREF = "city_preference"
+        private const val KEY_LAST_CITY = "last_city"
+        private const val KEY_HOME_LAT = "home_lat"
+        private const val KEY_HOME_LON = "home_lon"
+        private const val KEY_HOME_LABEL = "home_label"
+        private const val KEY_FARE = "fare_category"
+        private const val KEY_FAV_STOPS = "fav_stops"
+        private const val KEY_PLACES = "saved_places"
+    }
+}
