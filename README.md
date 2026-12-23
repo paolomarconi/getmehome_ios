@@ -116,5 +116,5 @@ functionality, not linked to identity, no tracking), age rating, price Free, the
 ## Versions
 
 Kotlin 2.3.20, Compose Multiplatform 1.10.3, Ktor 3, iOS 16 or later. App Store uploads need Xcode 26,
-which `codemagic.yaml` selects. The app icon is the Android app's map pin (the 360 px copy from the website, scaled up
-on white); a 1024 px original would look sharper.
+which `codemagic.yaml` selects. The app icon is the Android app's map pin, cut from the 1024 px original without its
+lettering and centred on white.
