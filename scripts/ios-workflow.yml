@@ -126,10 +126,14 @@ jobs:
         run: |
           # Apple rejects the upload, or location silently fails, without these.
           APP="$RUNNER_TEMP/GetMeHome.xcarchive/Products/Applications/GetMeHome.app"
-          for key in NSLocationWhenInUseUsageDescription ITSAppUsesNonExemptEncryption UILaunchScreen CFBundleIconName; do
-            /usr/libexec/PlistBuddy -c "Print :$key" "$APP/Info.plist"
+          ls "$APP"
+          missing=0
+          for key in NSLocationWhenInUseUsageDescription ITSAppUsesNonExemptEncryption UILaunchScreen \
+              CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName; do
+            /usr/libexec/PlistBuddy -c "Print :$key" "$APP/Info.plist" || { echo "::error::Info.plist has no $key"; missing=1; }
           done
-          ls "$APP/compose-resources"
+          [ -d "$APP/compose-resources" ] || { echo "::error::The app has no compose-resources (city artwork)"; missing=1; }
+          exit $missing
 
       - name: Write the App Store Connect key
         if: env.UPLOAD == 'true'
