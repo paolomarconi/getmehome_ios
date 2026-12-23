@@ -107,29 +107,9 @@ jobs:
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO build | xcbeautify --renderer github-actions || exit ${PIPESTATUS[0]}
 
-      - name: Build the release version for iPhone, unsigned (what an upload would send)
-        if: env.UPLOAD != 'true'
-        run: |
-          cd iosApp
-          xcodebuild -project iosApp.xcodeproj -scheme iosApp -configuration Release \
-            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/GetMeHome.xcarchive" \
-            CODE_SIGNING_ALLOWED=NO archive | xcbeautify --renderer github-actions || exit ${PIPESTATUS[0]}
-
-      - name: Write the App Store Connect key
-        if: env.UPLOAD == 'true'
-        env:
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-        run: |
-          mkdir -p ~/private_keys
-          printf '%s' "$ASC_KEY_P8" > ~/private_keys/AuthKey_$ASC_KEY_ID.p8
-
-      - name: Archive (signed)
-        if: env.UPLOAD == 'true'
-        env:
-          TEAM: ${{ secrets.APPLE_TEAM_ID }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      # Not signed here: signing an archive needs a development profile, and Apple only makes one for a team
+      # with a registered iPhone. The upload step signs it for the App Store, which needs no device.
+      - name: Build the release version for iPhone
         run: |
           cd iosApp
           # Build number must go up with every upload: 100 + the run number.
@@ -139,10 +119,7 @@ jobs:
           echo "Version $VERSION, build $BUILD"
           xcodebuild -project iosApp.xcodeproj -scheme iosApp -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/GetMeHome.xcarchive" \
-            DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION="$BUILD" MARKETING_VERSION="$VERSION" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath ~/private_keys/AuthKey_$ASC_KEY_ID.p8 \
-            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            CURRENT_PROJECT_VERSION="$BUILD" MARKETING_VERSION="$VERSION" CODE_SIGNING_ALLOWED=NO \
             archive | xcbeautify --renderer github-actions || exit ${PIPESTATUS[0]}
 
       - name: Check the app has its settings and artwork
@@ -154,7 +131,16 @@ jobs:
           done
           ls "$APP/compose-resources"
 
-      - name: Upload to App Store Connect / TestFlight
+      - name: Write the App Store Connect key
+        if: env.UPLOAD == 'true'
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+        run: |
+          mkdir -p ~/private_keys
+          printf '%s' "$ASC_KEY_P8" > ~/private_keys/AuthKey_$ASC_KEY_ID.p8
+
+      - name: Sign and upload to App Store Connect / TestFlight
         if: env.UPLOAD == 'true'
         env:
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
