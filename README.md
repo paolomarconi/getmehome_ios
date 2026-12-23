@@ -28,6 +28,7 @@ composeApp/src/iosMain      iPhone parts: Apple Maps, location, place search
 composeApp/src/desktopMain  stand-ins so the screens run in a window on Windows
 iosApp/                     the small Swift shell, app icon, Info.plist and Xcode project spec (XcodeGen)
 .github/workflows/ios.yml   the cloud-Mac build and TestFlight upload
+codemagic.yaml              the same build and upload on Codemagic
 ```
 
 ## 1. Try it on this PC first (optional, no Apple account)
@@ -98,6 +99,23 @@ When it's green, wait 10–30 minutes for Apple's processing, then in App Store 
 - On the iPhone, install **TestFlight** from the App Store, sign in with the same Apple ID, and install Get Me Home!.
 
 Every upload gets a higher build number automatically (100 + the run number).
+
+## Codemagic (Mac builds when GitHub has none free)
+
+GitHub is often short of Macs and cancels the build after 15 minutes. Codemagic has its own, and
+`codemagic.yaml` makes it do the same signed build and TestFlight upload.
+
+1. Sign up at **codemagic.io/signup** with GitHub. Stay on your **personal account**: the 250 free Mac
+   minutes a month don't apply to a Team.
+2. **Add application** > **GitHub** > **Install GitHub App**, choose only this repo, then pick it from the
+   list and click **Finish: Add application**.
+3. In the app's settings, open **Environment variables** and add the four values from section 6, with the same
+   names, in a group called `apple`, with **Secret** ticked.
+4. **Start new build**, choose the branch and the **Upload to TestFlight** workflow.
+
+Builds only start when you start them. Their build numbers begin at 1001, so they can't clash with GitHub's.
+If you delete the app from Codemagic and add it again its count restarts, so raise the 1000 in
+`codemagic.yaml` first. The version number is `APP_VERSION` in the same file.
 
 ## 8. Publishing on the App Store (later)
 
