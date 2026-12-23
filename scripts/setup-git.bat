@@ -1,5 +1,5 @@
 @echo off
-rem One-time setup: puts the GitHub build workflow in place and makes the first Git commit.
+rem One-time setup: puts the GitHub check workflow in place and makes the first Git commit.
 rem Afterwards: create an empty private repo on github.com and run the two commands printed at the end.
 cd /d "%~dp0.."
 if not exist ".github\workflows" mkdir ".github\workflows"

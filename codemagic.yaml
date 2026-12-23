@@ -1,9 +1,9 @@
 # Builds the iPhone app on a Codemagic Mac, signs it and uploads it to TestFlight.
 # Start it by hand in Codemagic: the app > "Start new build". It has no automatic trigger, because each
-# build uses some of the 250 free Mac minutes a month. Setup steps are in README, "Codemagic".
+# build uses some of the 250 free Mac minutes a month. Setup steps are in README, section 6.
 #
-# The variable group "apple" (Codemagic > the app > Environment variables) holds the same four values as
-# the GitHub secrets: APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8.
+# The variable group "apple" (Codemagic > the app > Environment variables) holds four secret values:
+# APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8.
 workflows:
   testflight:
     name: Upload to TestFlight
@@ -78,8 +78,8 @@ workflows:
         script: |
           #!/bin/bash
           set -eo pipefail
-          # Build numbers must go up and never repeat. GitHub's uploads use 100 + its run number, so these
-          # start at 1000 to stay clear of them.
+          # Build numbers must go up and never repeat. The first upload used this 1000 +
+          # Codemagic's own count, so never lower it.
           BUILD=$((1000 + PROJECT_BUILD_NUMBER))
           echo "Version $APP_VERSION, build $BUILD"
           cd iosApp
