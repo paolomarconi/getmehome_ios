@@ -1,0 +1,119 @@
+# Builds the iPhone app on a Codemagic Mac, signs it and uploads it to TestFlight.
+# Start it by hand in Codemagic: the app > "Start new build". It has no automatic trigger, because each
+# build uses some of the 250 free Mac minutes a month. Setup steps are in README, "Codemagic".
+#
+# The variable group "apple" (Codemagic > the app > Environment variables) holds the same four values as
+# the GitHub secrets: APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8.
+workflows:
+  testflight:
+    name: Upload to TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      groups:
+        - apple
+      vars:
+        APP_VERSION: "1.0"
+        BUNDLE_ID: ie.getmehome.app
+        WORK: /tmp/getmehome
+        HOMEBREW_NO_AUTO_UPDATE: "1"
+      # Pinned to the version the app is known to compile with. "latest" is Xcode 27, which Kotlin 2.3
+      # doesn't support, so update Kotlin first when Apple stops taking Xcode 26 uploads.
+      xcode: 26.3
+      java: 17
+    cache:
+      cache_paths:
+        - ~/.konan
+    scripts:
+      # First, so a wrong key costs seconds rather than a whole build. Each problem has its own exit code,
+      # because the GitHub check shows only the code, not the message:
+      #   11-14 APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID or ASC_KEY_P8 is missing
+      #   21 ASC_KEY_P8 isn't a complete key    22 Apple refused the key    23 the bundle ID isn't registered
+      - name: Check the Apple keys
+        script: |
+          #!/bin/bash
+          set -eo pipefail
+          code=10
+          for name in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+            code=$((code + 1))
+            if [ -z "${!name}" ]; then
+              echo "$name is missing from the \"apple\" variable group in Codemagic."
+              exit $code
+            fi
+          done
+
+          mkdir -p ~/private_keys "$WORK/logs"
+          KEY=~/private_keys/AuthKey_$ASC_KEY_ID.p8
+          # Pasting can lose the key's line breaks, so put it back into the standard layout.
+          BODY=$(printf '%s' "$ASC_KEY_P8" | sed -e 's/-----[A-Z ]*-----//g' -e 's/\\n//g' | tr -d '[:space:]"')
+          (umask 077; { echo "-----BEGIN PRIVATE KEY-----"; echo "$BODY" | fold -w 64; echo "-----END PRIVATE KEY-----"; } > "$KEY")
+          if ! openssl pkey -in "$KEY" -noout 2>/dev/null; then
+            echo "ASC_KEY_P8 isn't a complete key. Paste the whole .p8 file, including the BEGIN and END lines."
+            exit 21
+          fi
+
+          if ! app-store-connect bundle-ids list --issuer-id "$ASC_ISSUER_ID" --key-id "$ASC_KEY_ID" \
+              --private-key "@file:$KEY" --bundle-id-identifier "$BUNDLE_ID" --strict-match-identifier \
+              --json > "$WORK/bundle-ids.json"; then
+            echo "Apple refused the key. Compare ASC_KEY_ID and ASC_ISSUER_ID with App Store Connect."
+            exit 22
+          fi
+          if ! grep -q "$BUNDLE_ID" "$WORK/bundle-ids.json"; then
+            echo "The key works, but this Apple account has no bundle ID $BUNDLE_ID."
+            exit 23
+          fi
+          echo "Apple accepts the key, and $BUNDLE_ID is registered."
+
+      - name: Generate the Xcode project
+        script: |
+          #!/bin/bash
+          set -eo pipefail
+          command -v xcodegen || brew install xcodegen
+          chmod +x gradlew
+          cd iosApp && xcodegen
+
+      # Not signed here: signing an archive needs a development profile, and Apple only makes one for a team
+      # with a registered iPhone. The upload step signs it for the App Store, which needs no device.
+      - name: Build the release version for iPhone
+        script: |
+          #!/bin/bash
+          set -eo pipefail
+          # Build numbers must go up and never repeat. GitHub's uploads use 100 + its run number, so these
+          # start at 1000 to stay clear of them.
+          BUILD=$((1000 + PROJECT_BUILD_NUMBER))
+          echo "Version $APP_VERSION, build $BUILD"
+          cd iosApp
+          xcodebuild -project iosApp.xcodeproj -scheme iosApp -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$WORK/GetMeHome.xcarchive" \
+            CURRENT_PROJECT_VERSION="$BUILD" MARKETING_VERSION="$APP_VERSION" CODE_SIGNING_ALLOWED=NO \
+            archive 2>&1 | tee "$WORK/logs/build.log" | xcbeautify
+
+      - name: Check the app has its settings and artwork
+        script: |
+          #!/bin/bash
+          # Apple rejects the upload, or location silently fails, without these.
+          APP="$WORK/GetMeHome.xcarchive/Products/Applications/GetMeHome.app"
+          ls "$APP"
+          missing=0
+          for key in NSLocationWhenInUseUsageDescription ITSAppUsesNonExemptEncryption UILaunchScreen \
+              CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName; do
+            /usr/libexec/PlistBuddy -c "Print :$key" "$APP/Info.plist" || { echo "Info.plist has no $key"; missing=1; }
+          done
+          [ -d "$APP/compose-resources" ] || { echo "The app has no compose-resources (city artwork)"; missing=1; }
+          exit $missing
+
+      - name: Sign and upload to TestFlight
+        script: |
+          #!/bin/bash
+          set -eo pipefail
+          cp iosApp/ExportOptions.plist "$WORK/ExportOptions.plist"
+          /usr/libexec/PlistBuddy -c "Add :teamID string $APPLE_TEAM_ID" "$WORK/ExportOptions.plist"
+          xcodebuild -exportArchive -archivePath "$WORK/GetMeHome.xcarchive" \
+            -exportOptionsPlist "$WORK/ExportOptions.plist" -exportPath "$WORK/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath ~/private_keys/AuthKey_$ASC_KEY_ID.p8 \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            2>&1 | tee "$WORK/logs/upload.log"
+          echo "Uploaded. It shows in App Store Connect > TestFlight once Apple has processed it."
+    artifacts:
+      - /tmp/getmehome/logs/*.log
