@@ -1,5 +1,5 @@
 # XcodeGen spec for the iPhone app shell. The Xcode project is generated from this on the
-# cloud Mac (see .github/workflows/ios.yml), so there is no .xcodeproj to keep in Git.
+# cloud Mac (see codemagic.yaml), so there is no .xcodeproj to keep in Git.
 #   brew install xcodegen && cd iosApp && xcodegen
 name: iosApp
 options:
