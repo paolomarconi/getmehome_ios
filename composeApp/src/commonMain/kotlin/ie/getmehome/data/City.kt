@@ -58,7 +58,7 @@ enum class City(
         hasTimetables = true, hasJourneyPlanner = true, bikeScheme = "dublinbikes",
         dataCredit = "Timetables and live data: National Transport Authority / Transport for Ireland, CC BY 4.0. " +
             "Live train positions: Irish Rail. Bikes: dublinbikes (Dublin City Council / JCDecaux), CC BY 4.0.",
-        backdrop = Res.drawable.city_dublin, landmark = "Fusiliers' Arch, St Stephen's Green",
+        backdrop = Res.drawable.city_dublin, landmark = "O'Connell Street: the O'Connell Monument, the Spire and the GPO",
         photoCredit = "",
         routeHint = "Route, e.g. 65B, Green, DART",
     ),
