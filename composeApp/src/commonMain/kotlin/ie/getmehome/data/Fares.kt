@@ -1,19 +1,10 @@
 package ie.getmehome.data
 
-/**
- * TFI Leap Card fares used for the "cheapest" estimate, in euro.
- *
- * Source: transportforireland.ie "TFI 90 Minute Fare" (Dublin Zone 1), checked December 2026.
- *  - TFI 90 covers Dublin Bus (not Express/Nitelink), Go-Ahead Dublin City Bus, Luas,
- *    and DART/Commuter Rail within Zone 1, for 90 minutes from the first tap on.
- *  - Express and Nitelink: €2.40 adult, €1.20 young adult/student/child.
- *
- * The NTA's 2026 Fares Determination raises fares during 2027: update these numbers then.
- */
-enum class FareCategory(val label: String, val tfi90: Double, val express: Double) {
-    ADULT("Adult", 2.00, 2.40),
-    YOUNG_ADULT("Young adult / student", 1.00, 1.20),
-    CHILD("Child", 0.65, 1.20),
+/** Whose fares to show and to use for the "Cheapest" estimate, which the server works out (planner.py). */
+enum class FareCategory(val label: String) {
+    ADULT("Adult"),
+    YOUNG_ADULT("Young adult / student"),
+    CHILD("Child"),
 }
 
 object Fares {
@@ -51,14 +42,18 @@ data class CityFareSheet(
 
 /**
  * Fare information for every city the app covers. Only the active city's sheet is shown.
- * Checked December 2026 - update when the NTA or TfL change fares.
+ * These are the 2027 fares, checked December 2026: the app isn't released before they start, so the 2026 ones aren't kept.
+ * Update them when the NTA, TfL or an operator changes fares, together with planner.py on the server.
+ *
+ * Irish fares are from the NTA's Fares Determination 2026 (nationaltransport.ie). It gives no start day: January 2027 is
+ * the date reported in the press, and none has been given for Limerick, Galway and Waterford.
  */
 object CityFares {
     private const val TFI_URL = "https://www.transportforireland.ie/fares/leap-card/tfi-90-minute-fare/"
 
     private val regional = CityFareSheet(
         title = "TFI Leap Card - city buses",
-        rows = listOf(FareRow("Bus fare (each ride)", "€1.35", "€0.65", "€0.65")),
+        rows = listOf(FareRow("Bus fare (each ride)", "€1.70", "€0.85", "€0.55")),
         notes = listOf(
             "Each bus ride is a separate fare: the 90-minute fare isn't available here yet.",
             "Trains are priced by distance - buy at the station or on the Irish Rail app.",
@@ -71,10 +66,10 @@ object CityFares {
         City.DUBLIN -> CityFareSheet(
             title = "TFI Leap Card - Dublin (Zone 1)",
             rows = listOf(
-                FareRow("TFI 90-minute fare", "€2.00", "€1.00", "€0.65"),
-                FareRow("Express / Nitelink", "€2.40", "€1.20", "€1.20"),
-                FareRow("Daily cap", "€6.00", "€3.00", "€1.95"),
-                FareRow("Weekly cap (Mon-Sun)", "€24.00", "€12.00", "€7.80"),
+                FareRow("TFI 90-minute fare", "€2.30", "€1.15", "€0.75"),
+                FareRow("Express / Nitelink", "€2.75", "€1.40", "€0.90"),
+                FareRow("Daily cap", "€6.90", "€3.45", "€2.25"),
+                FareRow("Weekly cap (Mon-Sun)", "€27.60", "€13.80", "€9.00"),
             ),
             notes = listOf(
                 "One TFI 90 fare covers Dublin Bus, Go-Ahead, Luas, DART and commuter rail in Zone 1 for 90 minutes.",
@@ -124,7 +119,7 @@ object CityFares {
             notes = listOf(
                 "Pay by contactless or cash on any Bee Network bus; a single is a hopper for an hour.",
                 "Metrolink trams are priced by zone - buy before you board or tap in and out.",
-                "Bus fares are frozen for 2026.",
+                "Bus fares are frozen for 2027.",
             ),
             source = "Bee Network",
             sourceUrl = "https://tfgm.com/tickets-and-passes",
@@ -133,7 +128,7 @@ object CityFares {
         City.BIRMINGHAM -> CityFareSheet(
             title = "National Express West Midlands buses",
             rows = listOf(
-                FareRow("Adult single", "£3.00", "", ""),
+                FareRow("Adult single", "£2.00", "", ""),
                 FareRow("Under 19 single", "£1.50", "", ""),
             ),
             notes = listOf(
