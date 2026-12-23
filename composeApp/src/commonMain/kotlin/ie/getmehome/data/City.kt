@@ -141,7 +141,7 @@ enum class City(
         photoCredit = "",
         routeHint = "Route, e.g. 9, 50, X51", routeExample = "50", hasTfi90 = false,
         fareName = "bus",
-        fareNote = "Fares are estimates: £3 for each bus (£1.50 if you're under 19); \"+\" means a West Midlands " +
+        fareNote = "Fares are estimates: £2 for each bus (£1.50 if you're under 19); \"+\" means a West Midlands " +
             "Metro tram is extra.",
     ),
     LONDON(
