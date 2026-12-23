@@ -25,37 +25,42 @@ workflows:
       cache_paths:
         - ~/.konan
     scripts:
-      # First, so a wrong key costs seconds rather than a whole build.
+      # First, so a wrong key costs seconds rather than a whole build. Each problem has its own exit code,
+      # because the GitHub check shows only the code, not the message:
+      #   11-14 APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID or ASC_KEY_P8 is missing
+      #   21 ASC_KEY_P8 isn't a complete key    22 Apple refused the key    23 the bundle ID isn't registered
       - name: Check the Apple keys
         script: |
           #!/bin/bash
           set -eo pipefail
-          missing=0
+          code=10
           for name in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+            code=$((code + 1))
             if [ -z "${!name}" ]; then
               echo "$name is missing from the \"apple\" variable group in Codemagic."
-              missing=1
+              exit $code
             fi
           done
-          [ $missing = 0 ] || exit 1
 
           mkdir -p ~/private_keys "$WORK/logs"
           KEY=~/private_keys/AuthKey_$ASC_KEY_ID.p8
-          (umask 077; printf '%s\n' "$ASC_KEY_P8" > "$KEY")
+          # Pasting can lose the key's line breaks, so put it back into the standard layout.
+          BODY=$(printf '%s' "$ASC_KEY_P8" | sed -e 's/-----[A-Z ]*-----//g' -e 's/\\n//g' | tr -d '[:space:]"')
+          (umask 077; { echo "-----BEGIN PRIVATE KEY-----"; echo "$BODY" | fold -w 64; echo "-----END PRIVATE KEY-----"; } > "$KEY")
           if ! openssl pkey -in "$KEY" -noout 2>/dev/null; then
             echo "ASC_KEY_P8 isn't a complete key. Paste the whole .p8 file, including the BEGIN and END lines."
-            exit 1
+            exit 21
           fi
 
           if ! app-store-connect bundle-ids list --issuer-id "$ASC_ISSUER_ID" --key-id "$ASC_KEY_ID" \
               --private-key "@file:$KEY" --bundle-id-identifier "$BUNDLE_ID" --strict-match-identifier \
               --json > "$WORK/bundle-ids.json"; then
-            echo "Apple's check failed. If it says unauthorized, compare ASC_KEY_ID and ASC_ISSUER_ID with App Store Connect."
-            exit 1
+            echo "Apple refused the key. Compare ASC_KEY_ID and ASC_ISSUER_ID with App Store Connect."
+            exit 22
           fi
           if ! grep -q "$BUNDLE_ID" "$WORK/bundle-ids.json"; then
             echo "The key works, but this Apple account has no bundle ID $BUNDLE_ID."
-            exit 1
+            exit 23
           fi
           echo "Apple accepts the key, and $BUNDLE_ID is registered."
 
