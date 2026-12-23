@@ -25,6 +25,11 @@ concurrency:
   group: ios-${{ github.ref }}
   cancel-in-progress: true
 
+# "shell: bash" turns on pipefail. Without it a failed xcodebuild piped into xcbeautify counts as a pass.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   # Compiles the shared screens and data code on Linux. It needs no Mac, so it still catches code errors
   # when GitHub has no Mac free for the build below.
@@ -51,6 +56,23 @@ jobs:
     env:
       UPLOAD: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.upload) }}
     steps:
+      - name: Check the Apple secrets are set
+        if: env.UPLOAD == 'true'
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          missing=0
+          for name in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The $name secret is missing. See README, sections 3 to 6."
+              missing=1
+            fi
+          done
+          exit $missing
+
       - uses: actions/checkout@v4
 
       - name: Use the newest Xcode (App Store uploads need Xcode 26 or later)
@@ -85,21 +107,9 @@ jobs:
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO build | xcbeautify --renderer github-actions || exit ${PIPESTATUS[0]}
 
-      - name: Write the App Store Connect key
-        if: env.UPLOAD == 'true'
-        env:
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-        run: |
-          mkdir -p ~/private_keys
-          printf '%s' "$ASC_KEY_P8" > ~/private_keys/AuthKey_$ASC_KEY_ID.p8
-
-      - name: Archive (signed)
-        if: env.UPLOAD == 'true'
-        env:
-          TEAM: ${{ secrets.APPLE_TEAM_ID }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      # Not signed here: signing an archive needs a development profile, and Apple only makes one for a team
+      # with a registered iPhone. The upload step signs it for the App Store, which needs no device.
+      - name: Build the release version for iPhone
         run: |
           cd iosApp
           # Build number must go up with every upload: 100 + the run number.
@@ -109,13 +119,32 @@ jobs:
           echo "Version $VERSION, build $BUILD"
           xcodebuild -project iosApp.xcodeproj -scheme iosApp -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/GetMeHome.xcarchive" \
-            DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION="$BUILD" MARKETING_VERSION="$VERSION" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath ~/private_keys/AuthKey_$ASC_KEY_ID.p8 \
-            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            CURRENT_PROJECT_VERSION="$BUILD" MARKETING_VERSION="$VERSION" CODE_SIGNING_ALLOWED=NO \
             archive | xcbeautify --renderer github-actions || exit ${PIPESTATUS[0]}
 
-      - name: Upload to App Store Connect / TestFlight
+      - name: Check the app has its settings and artwork
+        run: |
+          # Apple rejects the upload, or location silently fails, without these.
+          APP="$RUNNER_TEMP/GetMeHome.xcarchive/Products/Applications/GetMeHome.app"
+          ls "$APP"
+          missing=0
+          for key in NSLocationWhenInUseUsageDescription ITSAppUsesNonExemptEncryption UILaunchScreen \
+              CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName; do
+            /usr/libexec/PlistBuddy -c "Print :$key" "$APP/Info.plist" || { echo "::error::Info.plist has no $key"; missing=1; }
+          done
+          [ -d "$APP/compose-resources" ] || { echo "::error::The app has no compose-resources (city artwork)"; missing=1; }
+          exit $missing
+
+      - name: Write the App Store Connect key
+        if: env.UPLOAD == 'true'
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+        run: |
+          mkdir -p ~/private_keys
+          printf '%s' "$ASC_KEY_P8" > ~/private_keys/AuthKey_$ASC_KEY_ID.p8
+
+      - name: Sign and upload to App Store Connect / TestFlight
         if: env.UPLOAD == 'true'
         env:
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
