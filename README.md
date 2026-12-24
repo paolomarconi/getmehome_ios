@@ -13,12 +13,12 @@ install it on an iPhone from the TestFlight app.
 |---|---|
 | Map | Apple Maps with the stops in view, a route's live vehicles, and your position |
 | Search | Routes and stops by name or number |
-| Home | "Get me home" in one tap, or plan to anywhere (Apple Maps place search); walking directions |
-| Saved | Favourite stops and saved places, over the city artwork |
-| Settings | City dropdown (or nearest city), fare type, the city's fares, privacy policy |
+| Home | "Get me home" in one tap, or plan to anywhere (Apple Maps place search), in every city; walking directions, well lit or without steps if you prefer; the cycling route, on your bike or a hire bike |
+| Saved | Favourite stops, routes and saved places, over the city artwork |
+| Settings | City dropdown (or nearest city), fare type, the city's fares, send feedback, privacy policy |
 
-Not in version 1 (Android only for now): tip jar, planned journeys for later times, bike share, the trains
-overlay, usage stats and crash logs.
+Not in version 1 (Android only for now): tip jar, planned journeys for later times, bike share docks and trains on the
+map, usage stats and crash logs.
 
 ## Folders
 
@@ -89,6 +89,11 @@ A phone-sized window opens with the real screens and live data. The map is a lis
 | `ASC_KEY_ID` | the Key ID |
 | `ASC_ISSUER_ID` | the Issuer ID |
 | `ASC_KEY_P8` | open the .p8 file in Notepad and paste all of it, including the BEGIN/END lines |
+
+4. Optional: add `STADIA_KEY` to the same group, with the Stadia Maps key the Android app uses (`stadiaKey` in its
+   `local\stadia.properties`). It turns on cycling routes, walking preferences and walking directions in London.
+   Without it the app leaves them out. The key ends up inside the app, so watch its usage in the Stadia dashboard.
+   For the desktop test window, copy that file to `local\stadia.properties` here.
 
 ## 7. Send a build to TestFlight
 

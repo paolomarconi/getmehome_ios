@@ -18,7 +18,7 @@ data class SavedPlace(val id: String, val name: String, val lat: Double, val lon
 
 /**
  * Everything the app remembers on this phone (iOS: UserDefaults), the same choices as the Android app: the city,
- * home per city, fare type, favourite stops and saved places per city.
+ * home per city, fare type, favourite stops and routes and saved places per city, and walking and cycling choices.
  */
 class Prefs(private val s: Settings = Settings()) {
 
@@ -42,6 +42,7 @@ class Prefs(private val s: Settings = Settings()) {
         s.putString(KEY_LAST_CITY, city.id)
         _home.value = readHome(city)
         _favStops.value = readList(key(KEY_FAV_STOPS, city))
+        _favRoutes.value = readList(key(KEY_FAV_ROUTES, city))
         _places.value = readPlaces(city)
     }
 
@@ -90,11 +91,47 @@ class Prefs(private val s: Settings = Settings()) {
         writeList(key(KEY_FAV_STOPS, _activeCity.value), now)
     }
 
+    // ---- favourite routes ---------------------------------------------------------------------------------
+    private val _favRoutes = MutableStateFlow(readList(key(KEY_FAV_ROUTES, _activeCity.value)))
+    /** Favourite routes in the active city, as number and operator: see [FavouriteRoutes]. */
+    val favRoutes: StateFlow<List<String>> = _favRoutes.asStateFlow()
+
+    fun toggleFavRoute(route: RouteInfo) {
+        val saved = FavouriteRoutes.key(route)
+        val now = _favRoutes.value.let { if (saved in it) it - saved else it + saved }
+        _favRoutes.value = now
+        writeList(key(KEY_FAV_ROUTES, _activeCity.value), now)
+    }
+
     private fun readList(k: String): List<String> =
         runCatching { Json.parseToJsonElement(s.getString(k, "[]")).jsonArray.strings() }.getOrDefault(emptyList())
 
     private fun writeList(k: String, items: List<String>) =
         s.putString(k, JsonArray(items.map { JsonPrimitive(it) }).toString())
+
+    // ---- walking and cycling ------------------------------------------------------------------------------
+    private val _walkWellLit = MutableStateFlow(s.getBoolean(KEY_WALK_WELL_LIT, false))
+    /** Walking directions: prefer streets with lighting. */
+    val walkWellLit: StateFlow<Boolean> = _walkWellLit.asStateFlow()
+
+    fun setWalkWellLit(on: Boolean) {
+        _walkWellLit.value = on
+        s.putBoolean(KEY_WALK_WELL_LIT, on)
+    }
+
+    private val _walkAvoidSteps = MutableStateFlow(s.getBoolean(KEY_WALK_AVOID_STEPS, false))
+    /** Walking directions: go around steps where possible. */
+    val walkAvoidSteps: StateFlow<Boolean> = _walkAvoidSteps.asStateFlow()
+
+    fun setWalkAvoidSteps(on: Boolean) {
+        _walkAvoidSteps.value = on
+        s.putBoolean(KEY_WALK_AVOID_STEPS, on)
+    }
+
+    /** "Cycle there": the city's hire bikes rather than your own. */
+    var cycleHireBike: Boolean
+        get() = s.getBoolean(KEY_CYCLE_HIRE, false)
+        set(v) = s.putBoolean(KEY_CYCLE_HIRE, v)
 
     // ---- saved places -------------------------------------------------------------------------------------
     private val _places = MutableStateFlow(readPlaces(_activeCity.value))
@@ -136,6 +173,10 @@ class Prefs(private val s: Settings = Settings()) {
         private const val KEY_HOME_LABEL = "home_label"
         private const val KEY_FARE = "fare_category"
         private const val KEY_FAV_STOPS = "fav_stops"
+        private const val KEY_FAV_ROUTES = "fav_routes"
+        private const val KEY_WALK_WELL_LIT = "walk_well_lit"
+        private const val KEY_WALK_AVOID_STEPS = "walk_avoid_steps"
+        private const val KEY_CYCLE_HIRE = "cycle_hire_bike"
         private const val KEY_PLACES = "saved_places"
     }
 }

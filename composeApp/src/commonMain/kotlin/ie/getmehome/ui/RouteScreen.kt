@@ -8,8 +8,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,6 +31,7 @@ import ie.getmehome.AppState
 import ie.getmehome.Navigator
 import ie.getmehome.Screen
 import ie.getmehome.data.Direction
+import ie.getmehome.data.FavouriteRoutes
 import ie.getmehome.data.RouteInfo
 import ie.getmehome.data.StopInfo
 
@@ -33,6 +39,7 @@ import ie.getmehome.data.StopInfo
 @Composable
 fun RouteScreen(routeId: String, nav: Navigator) {
     val city by AppState.prefs.activeCity.collectAsState()
+    val favourites by AppState.prefs.favRoutes.collectAsState()
     var route by remember(routeId) { mutableStateOf<RouteInfo?>(null) }
     var directions by remember(routeId) { mutableStateOf<List<Direction>>(emptyList()) }
     var stops by remember(routeId) { mutableStateOf<List<StopInfo>?>(null) }
@@ -45,7 +52,18 @@ fun RouteScreen(routeId: String, nav: Navigator) {
     val r = route
 
     Column(Modifier.fillMaxSize()) {
-        TitleBar(r?.let { "${city.modeLabel(it.mode)} ${it.shortName}" } ?: "Route", onBack = nav::back)
+        TitleBar(r?.let { "${city.modeLabel(it.mode)} ${it.shortName}" } ?: "Route", onBack = nav::back) {
+            if (r != null) {
+                val saved = FavouriteRoutes.key(r) in favourites
+                IconButton(onClick = { AppState.prefs.toggleFavRoute(r) }) {
+                    Icon(
+                        if (saved) Icons.Filled.Star else Icons.Outlined.Star,
+                        contentDescription = if (saved) "Remove from Saved" else "Save this route",
+                        tint = if (saved) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        }
         if (r != null) {
             Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 RouteBadge(r.shortName, r)

@@ -96,6 +96,8 @@ sealed interface LegView {
         val depEpoch: Long,
         val arrEpoch: Long,
         val stops: Int,
+        /** False for a line the app can plan with but has no route or stop pages for (e.g. London's DLR). */
+        val hasPages: Boolean = true,
     ) : LegView
 }
 

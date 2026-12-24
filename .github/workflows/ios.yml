@@ -1,4 +1,4 @@
-# Compiles the shared screens and data code on Linux, to catch code errors on every push.
+# Compiles the shared screens and data code on Linux and runs the tests, to catch code errors on every push.
 # It can't check the iPhone-only parts (composeApp/src/iosMain and iosApp), which need a Mac. The iPhone
 # build and TestFlight upload run on Codemagic instead: see codemagic.yaml.
 name: Check
@@ -26,7 +26,7 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
-      - name: Compile the shared code
+      - name: Compile and test the shared code
         run: |
           chmod +x gradlew
-          ./gradlew :composeApp:compileKotlinDesktop
+          ./gradlew :composeApp:desktopTest

@@ -18,6 +18,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +37,7 @@ import ie.getmehome.data.LatLon
 import ie.getmehome.data.SavedPlace
 import ie.getmehome.data.Time
 import ie.getmehome.platform.currentLocation
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** "Get me home": set home once, then one tap plans the way there from wherever you are. */
@@ -46,6 +48,11 @@ fun HomeTab(nav: Navigator) {
     val scope = rememberCoroutineScope()
     var editingHome by remember(city) { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+
+    // Finding the location can take 15 seconds. Home chosen meanwhile (or another city) wins: the late fix must not replace it.
+    var locating by remember { mutableStateOf<Job?>(null) }
+    fun stopLocating() { locating?.cancel(); locating = null; message = null }
+    LaunchedEffect(city) { stopLocating() }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         TitleBar("Get me home")
@@ -70,20 +77,23 @@ fun HomeTab(nav: Navigator) {
                     Text("Saved on this phone only. Used to plan the way home from wherever you are.",
                         style = MaterialTheme.typography.bodySmall)
                     PlaceSearch("Home address", onPick = {
+                        stopLocating()
                         AppState.prefs.setHome(HomePlace(it.lat, it.lon, it.label))
                         editingHome = false
                     })
-                    OutlinedButton(onClick = {
-                        scope.launch {
+                    OutlinedButton(enabled = locating == null, onClick = {
+                        message = null
+                        locating = scope.launch {
                             val here = currentLocation()
+                            locating = null
                             if (here == null) message = "Location isn't available - allow it for Get Me Home! in Settings."
                             else {
                                 AppState.prefs.setHome(HomePlace(here.lat, here.lon, "Home"))
                                 editingHome = false
                             }
                         }
-                    }) { Text("I'm at home now - use my location") }
-                    if (h != null) TextButton(onClick = { editingHome = false }) { Text("Cancel") }
+                    }) { Text(if (locating == null) "I'm at home now - use my location" else "Finding your location…") }
+                    if (h != null) TextButton(onClick = { stopLocating(); editingHome = false }) { Text("Cancel") }
                 }
             }
             message?.let { Text(it, color = MaterialTheme.colorScheme.error) }

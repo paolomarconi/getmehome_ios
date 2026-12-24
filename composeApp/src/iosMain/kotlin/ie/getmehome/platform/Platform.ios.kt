@@ -16,6 +16,7 @@ import platform.CoreLocation.kCLAuthorizationStatusAuthorizedAlways
 import platform.CoreLocation.kCLAuthorizationStatusAuthorizedWhenInUse
 import platform.CoreLocation.kCLAuthorizationStatusNotDetermined
 import platform.CoreLocation.kCLLocationAccuracyHundredMeters
+import platform.Foundation.NSBundle
 import platform.Foundation.NSError
 import platform.Foundation.NSURL
 import platform.MapKit.MKCoordinateRegionMakeWithDistance
@@ -23,10 +24,15 @@ import platform.MapKit.MKLocalSearch
 import platform.MapKit.MKLocalSearchRequest
 import platform.MapKit.MKMapItem
 import platform.UIKit.UIApplication
+import platform.UIKit.UIDevice
 import platform.darwin.NSObject
 import kotlin.coroutines.resume
 
 actual val platformName: String = "iPhone"
+
+actual val deviceDetails: String
+    get() = with(UIDevice.currentDevice) { "$model · $systemName $systemVersion" } +
+        " · build ${NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleVersion") ?: "?"}"
 
 /** One location request at a time; the manager and its delegate must stay referenced while it runs. */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)

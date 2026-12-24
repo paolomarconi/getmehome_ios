@@ -24,6 +24,7 @@ object AppConfig {
     const val PRIVACY_URL = "$API_URL/privacy"
     const val WEBSITE_URL = API_URL
     const val VERSION = "1.0"
+    const val FEEDBACK_EMAIL = "plinketyplonkdev@gmail.com"  // also on the privacy page
 }
 
 /** Thin JSON client for the Get Me Home! server. */

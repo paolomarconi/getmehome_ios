@@ -3,7 +3,8 @@
 # build uses some of the 250 free Mac minutes a month. Setup steps are in README, section 6.
 #
 # The variable group "apple" (Codemagic > the app > Environment variables) holds four secret values:
-# APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8.
+# APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8. A fifth, STADIA_KEY, is optional: without it the app has
+# no cycling routes, walking preferences or London walking directions.
 workflows:
   testflight:
     name: Upload to TestFlight
@@ -63,6 +64,18 @@ workflows:
             exit 23
           fi
           echo "Apple accepts the key, and $BUNDLE_ID is registered."
+
+      - name: Add the Stadia Maps key
+        script: |
+          #!/bin/bash
+          set -eo pipefail
+          if [ -z "$STADIA_KEY" ]; then
+            echo "No STADIA_KEY: building without cycling routes and walking preferences."
+          else
+            mkdir -p local
+            echo "stadiaKey=$STADIA_KEY" > local/stadia.properties
+            echo "Added."
+          fi
 
       - name: Generate the Xcode project
         script: |

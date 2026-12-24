@@ -182,6 +182,17 @@ class TransitRepository(private val api: ApiClient = ApiClient()) {
         )
     }
 
+    /** Bike share docks in [c] with their live bikes and spaces; empty if there are none or they can't be loaded. */
+    suspend fun bikeStations(c: City): List<BikeStation> = try {
+        api.get(listOf("v1", "bikes"), mapOf("city" to c.id)).arr("stations").objects().map {
+            BikeStation(it.str("id"), it.str("name"), it.dbl("lat"), it.dbl("lon"), it.int("bikes"), it.int("spaces"), it.bool("open", true))
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        emptyList() // hire bikes are an extra on "Cycle there": no error banner for them
+    }
+
     // ---- journey planning -------------------------------------------------------------------------------
     /**
      * Plans a journey. [timeEpoch] null = leave now; otherwise leave at that time, or arrive by it when
@@ -272,6 +283,7 @@ class TransitRepository(private val api: ApiClient = ApiClient()) {
                         depEpoch = l.long("dep"),
                         arrEpoch = l.long("arr"),
                         stops = l.int("stops", 1),
+                        hasPages = l.bool("hasPages", true),
                     )
                 }
             },

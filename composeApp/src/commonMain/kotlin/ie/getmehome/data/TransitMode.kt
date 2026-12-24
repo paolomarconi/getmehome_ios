@@ -8,7 +8,7 @@ enum class TransitMode(val label: String) {
     RAIL("Rail");
 
     /** The journey planner's name for this kind of transport. */
-    val serverName: String get() = when (this) { BUS -> "bus"; LUAS -> "luas"; TUBE, RAIL -> "rail" }
+    val serverName: String get() = when (this) { BUS -> "bus"; LUAS -> "luas"; TUBE -> "tube"; RAIL -> "rail" }
 
     companion object {
         fun of(routeType: Int): TransitMode = when (routeType) {

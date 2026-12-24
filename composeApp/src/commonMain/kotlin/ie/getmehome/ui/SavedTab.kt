@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
@@ -39,19 +41,24 @@ import androidx.compose.ui.unit.dp
 import ie.getmehome.AppState
 import ie.getmehome.Navigator
 import ie.getmehome.Screen
+import ie.getmehome.data.FavouriteRoutes
 import ie.getmehome.data.LatLon
+import ie.getmehome.data.RouteInfo
 import ie.getmehome.data.StopInfo
 import org.jetbrains.compose.resources.painterResource
 
-/** Favourite stops and saved places in the active city, over the city's artwork. */
+/** Favourite stops and routes and saved places in the active city, over the city's artwork. */
 @Composable
 fun SavedTab(nav: Navigator) {
     val city by AppState.prefs.activeCity.collectAsState()
     val favIds by AppState.prefs.favStops.collectAsState()
+    val favRoutes by AppState.prefs.favRoutes.collectAsState()
     val places by AppState.prefs.places.collectAsState()
     val version by AppState.repo.version.collectAsState()
     var stops by remember(favIds, city) { mutableStateOf<List<StopInfo>>(emptyList()) }
     LaunchedEffect(favIds, city, version) { stops = favIds.mapNotNull { AppState.repo.stop(it) } }
+    var routes by remember(city) { mutableStateOf<Map<String, RouteInfo>>(emptyMap()) }
+    LaunchedEffect(favRoutes.isEmpty(), city, version) { if (favRoutes.isNotEmpty()) routes = AppState.repo.routesById() }
 
     Box(Modifier.fillMaxSize()) {
         // Each city's landmark artwork, faded behind the list, with the page colour washing over the top
@@ -111,6 +118,18 @@ fun SavedTab(nav: Navigator) {
                         }
                     }
                 }
+                item { SectionTitle("Routes") }
+                item {
+                    SectionCard {
+                        if (favRoutes.isEmpty()) Hint("Open a route and tap the star to keep it here.")
+                        favRoutes.forEachIndexed { i, saved ->
+                            key(saved) {
+                                if (i > 0) HorizontalDivider()
+                                FavouriteRouteRow(saved, routes) { nav.open(Screen.Route(it.gtfsId)) }
+                            }
+                        }
+                    }
+                }
                 item {
                     Text(
                         "Artwork: ${city.landmark}",
@@ -120,6 +139,32 @@ fun SavedTab(nav: Navigator) {
                     )
                 }
             }
+        }
+    }
+}
+
+/** A favourite route, with its operator: two operators can run the same number. */
+@Composable
+private fun FavouriteRouteRow(saved: String, routes: Map<String, RouteInfo>, onOpen: (RouteInfo) -> Unit) {
+    val route = routes.values.firstOrNull { FavouriteRoutes.key(it) == saved }
+    val number = FavouriteRoutes.number(saved)
+    Row(
+        Modifier.fillMaxWidth().clickable(enabled = route != null) { route?.let(onOpen) }.padding(16.dp, 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RouteBadge(number, route)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                when {
+                    route != null -> route.longName.ifEmpty { "Route $number" }
+                    routes.isEmpty() -> "Route $number"  // the route list hasn't loaded
+                    else -> "Not in current timetable"
+                },
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Text(FavouriteRoutes.operator(saved), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
