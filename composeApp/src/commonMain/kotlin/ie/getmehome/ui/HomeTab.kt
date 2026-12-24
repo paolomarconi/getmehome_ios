@@ -1,5 +1,10 @@
 package ie.getmehome.ui
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Alignment
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -55,7 +60,11 @@ fun HomeTab(nav: Navigator) {
     LaunchedEffect(city) { stopLocating() }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        TitleBar("Get me home")
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Home, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
+            Spacer(Modifier.width(10.dp))
+            Text("Get Me Home!", style = MaterialTheme.typography.headlineSmall)
+        }
         if (!city.hasJourneyPlanner) {
             Hint("Journey planning isn't available in ${city.label} yet. It works in ${City.plannerCities("and")}.")
             return@Column

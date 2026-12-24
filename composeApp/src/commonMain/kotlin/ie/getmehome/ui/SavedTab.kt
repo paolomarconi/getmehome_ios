@@ -1,5 +1,10 @@
 package ie.getmehome.ui
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material3.Button
+import ie.getmehome.Tab
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -78,8 +83,19 @@ fun SavedTab(nav: Navigator) {
         )
         Refreshable(onRefresh = { AppState.repo.refresh() }) {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-                item { TitleBar("Saved in ${city.label}") }
-                item { SectionTitle("Places") }
+                item { TitleBar("Saved · ${city.label}") }
+                if (city.hasJourneyPlanner) {
+                    item {
+                        Button(
+                            onClick = { nav.selectTab(Tab.HOME) },
+                            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp).height(56.dp),
+                        ) {
+                            Icon(Icons.Filled.Home, contentDescription = null)
+                            Text("  Get Me Home!", style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                }
+                item { SectionTitle("Destinations") }
                 item {
                     SectionCard {
                         if (places.isEmpty()) Hint("Plan a journey to somewhere and tap the star to save it here.")

@@ -1,11 +1,17 @@
 package ie.getmehome
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
@@ -24,7 +30,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import ie.getmehome.data.LatLon
 import ie.getmehome.data.RouteInfo
+import androidx.compose.ui.unit.dp
+import ie.getmehome.ui.FitText
 import ie.getmehome.ui.GetMeHomeTheme
+import ie.getmehome.ui.MapIcon
+import ie.getmehome.ui.ServerErrorBanner
 import ie.getmehome.ui.HomeTab
 import ie.getmehome.ui.MapTab
 import ie.getmehome.ui.PlanScreen
@@ -35,12 +45,14 @@ import ie.getmehome.ui.SettingsTab
 import ie.getmehome.ui.StopScreen
 
 enum class Tab(val label: String, val icon: ImageVector) {
-    MAP("Map", Icons.Filled.Place),
-    SEARCH("Search", Icons.Filled.Search),
-    HOME("Get me home", Icons.Filled.Home),
     SAVED("Saved", Icons.Filled.Star),
+    MAP("Map", MapIcon),
+    HOME("Get home", Icons.Filled.Home),
+    SEARCH("Search", Icons.Filled.Search),
     SETTINGS("Settings", Icons.Filled.Settings),
 }
+
+/** The tabs, in the Android app's order. The app opens on Saved, as it does there. */
 
 /** Screens opened on top of a tab. */
 sealed interface Screen {
@@ -51,7 +63,7 @@ sealed interface Screen {
 
 /** Simple navigation: a tab, plus a stack of screens opened from it. */
 class Navigator {
-    var tab by mutableStateOf(Tab.MAP)
+    var tab by mutableStateOf(Tab.SAVED)
         private set
     val stack = mutableStateListOf<Screen>()
 
@@ -72,19 +84,25 @@ fun App() {
     GetMeHomeTheme {
         Scaffold(
             bottomBar = {
-                NavigationBar {
+                // Material's bar already leaves room under its labels, so only part of the iPhone's
+                // home-bar inset is added: the whole inset left a tall empty band.
+                val homeBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                NavigationBar(windowInsets = WindowInsets(bottom = minOf(homeBar, 14.dp))) {
                     Tab.entries.forEach { t ->
                         NavigationBarItem(
                             selected = nav.tab == t,
                             onClick = { nav.selectTab(t) },
-                            icon = { Icon(t.icon, contentDescription = null) },
-                            label = { Text(t.label, maxLines = 1) },
+                            icon = { Icon(t.icon, contentDescription = t.label) },
+                            label = { FitText(t.label) },
                         )
                     }
                 }
             },
         ) { padding ->
-            Box(Modifier.fillMaxSize().padding(padding)) {
+            // imePadding: the keyboard shrinks the page instead of covering address suggestions.
+            Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
+              ServerErrorBanner()
+              Box(Modifier.fillMaxWidth().weight(1f)) {
                 when (val top = nav.stack.lastOrNull()) {
                     is Screen.Stop -> StopScreen(top.stopId, nav)
                     is Screen.Route -> RouteScreen(top.routeId, nav)
@@ -97,6 +115,7 @@ fun App() {
                         Tab.SETTINGS -> SettingsTab()
                     }
                 }
+              }
             }
         }
     }

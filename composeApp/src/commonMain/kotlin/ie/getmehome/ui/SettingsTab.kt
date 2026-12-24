@@ -48,20 +48,12 @@ fun SettingsTab() {
     val city by AppState.prefs.activeCity.collectAsState()
     val fare by AppState.prefs.fareCategory.collectAsState()
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        TitleBar("Settings")
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Settings", style = MaterialTheme.typography.headlineSmall)
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             CityCard()
-            InfoCard("Your fare type") {
-                FareCategory.entries.forEach { c ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = fare == c, onClick = { AppState.prefs.setFareCategory(c) })
-                        Text(c.label)
-                    }
-                }
-            }
             FaresCard(city, fare)
             FeedbackCard(city)
             InfoCard("About") {
@@ -160,13 +152,21 @@ private fun FaresCard(city: City, fare: FareCategory) {
     val sheet = CityFares.forCity(city)
     InfoCard("Fares in ${city.label}") {
         Text(sheet.title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        if (sheet.hasCategories) {
+            Text("Your fare type", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FareCategory.entries.forEach { c ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = fare == c, onClick = { AppState.prefs.setFareCategory(c) })
+                    Text(c.label)
+                }
+            }
+        }
         sheet.rows.forEach { row ->
-            Row(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(row.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                 Text(
                     if (sheet.hasCategories) row.forCategory(fare) else row.adult,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.titleSmall,
                 )
             }
         }
@@ -175,6 +175,6 @@ private fun FaresCard(city: City, fare: FareCategory) {
             Text("Journey plans use these fares for buses and trams, and TfL's own prices for the Tube and trains.",
                 style = MaterialTheme.typography.bodySmall)
         }
-        TextButton(onClick = { openUrl(sheet.sourceUrl) }) { Text("Fares from ${sheet.source}") }
+        TextButton(onClick = { openUrl(sheet.sourceUrl) }) { Text("All fares: ${sheet.source}") }
     }
 }
