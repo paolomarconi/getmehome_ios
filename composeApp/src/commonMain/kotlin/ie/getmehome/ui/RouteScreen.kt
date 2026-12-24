@@ -84,7 +84,6 @@ fun RouteScreen(routeId: String, nav: Navigator) {
                 }
             }
         }
-        ErrorBanner()
         val list = stops
         when {
             list == null -> Hint("Loading stops...")

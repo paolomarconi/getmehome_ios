@@ -100,7 +100,6 @@ fun StopScreen(stopId: String, nav: Navigator) {
                 }
             }
         }
-        ErrorBanner()
         HorizontalDivider()
         Refreshable(onRefresh = { AppState.repo.refresh() }) {
             LazyColumn(Modifier.fillMaxSize()) {

@@ -1,24 +1,33 @@
 package ie.getmehome.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.ElevatedAssistChip
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -30,15 +39,19 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ie.getmehome.AppState
 import ie.getmehome.Navigator
 import ie.getmehome.Screen
+import ie.getmehome.data.City
+import ie.getmehome.data.FavouriteRoutes
 import ie.getmehome.data.LatLon
 import ie.getmehome.data.MapBox
+import ie.getmehome.data.RouteInfo
 import ie.getmehome.data.StopInfo
 import ie.getmehome.data.Time
+import ie.getmehome.data.TransitMode
 import ie.getmehome.data.VehicleInfo
 import ie.getmehome.platform.TransitMap
 import ie.getmehome.platform.currentLocation
@@ -49,6 +62,7 @@ import kotlinx.coroutines.launch
 private const val STOPS_MAX_SPAN = 0.035
 
 /** The live map: stops in view (tap for departures), and the live vehicles of one route. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MapTab(nav: Navigator) {
     val city by AppState.prefs.activeCity.collectAsState()
@@ -60,7 +74,7 @@ fun MapTab(nav: Navigator) {
     var box by remember { mutableStateOf<MapBox?>(null) }
     var stops by remember(city) { mutableStateOf<List<StopInfo>>(emptyList()) }
     var vehicles by remember { mutableStateOf<List<VehicleInfo>>(emptyList()) }
-    var routeText by remember(nav.mapRoute) { mutableStateOf(nav.mapRoute?.shortName.orEmpty()) }
+    var found by remember { mutableStateOf<String?>(null) }  // a one-off message, such as "no location"
     var status by remember { mutableStateOf<String?>(null) }
 
     // Stops in view, once zoomed in far enough (a whole city of stops would bury the map).
@@ -92,6 +106,9 @@ fun MapTab(nav: Navigator) {
         }
     }
 
+    var showRoutePicker by remember { mutableStateOf(false) }
+    var selectedStop by remember(city) { mutableStateOf<StopInfo?>(null) }
+
     Box(Modifier.fillMaxSize()) {
         TransitMap(
             modifier = Modifier.fillMaxSize(),
@@ -101,48 +118,113 @@ fun MapTab(nav: Navigator) {
             vehicles = vehicles,
             vehicleLabel = route?.shortName.orEmpty(),
             pins = emptyList(),
-            onStopClick = { nav.open(Screen.Stop(it.gtfsId)) },
+            onStopClick = { selectedStop = it },
             onVisibleBoxChanged = { box = it },
         )
-        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Card(Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = routeText,
-                        onValueChange = { routeText = it },
-                        singleLine = true,
-                        placeholder = { Text("Show live on route, e.g. ${city.routeExample}") },
-                        modifier = Modifier.weight(1f).padding(4.dp),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = {
-                            scope.launch {
-                                val found = AppState.repo.findRoute(routeText)
-                                if (found == null) status = "No route called \"${routeText.trim()}\" in ${city.label}"
-                                nav.mapRoute = found
-                            }
-                        }),
+
+        // Status strip at the top, as on Android: chips, then one line saying what the map shows.
+        Column(
+            Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ElevatedAssistChip(
+                    onClick = { showRoutePicker = true },
+                    leadingIcon = { if (route != null) RouteBadge(route.shortName, route) },
+                    label = { Text(if (route == null) "Choose a route" else "Change route") },
+                )
+                if (route != null) {
+                    ElevatedAssistChip(
+                        onClick = { nav.mapRoute = null; found = null },
+                        label = { Text("Hide buses") },
+                        trailingIcon = { Icon(Icons.Filled.Close, contentDescription = "Clear route") },
                     )
-                    if (route != null || routeText.isNotEmpty()) {
-                        IconButton(onClick = { routeText = ""; nav.mapRoute = null }) {
-                            Icon(Icons.Filled.Clear, contentDescription = "Clear route")
+                }
+            }
+            Surface(shape = MaterialTheme.shapes.small, tonalElevation = 3.dp, shadowElevation = 2.dp) {
+                val text = found ?: status ?: when {
+                    box != null && box!!.latSpan > STOPS_MAX_SPAN -> "Zoom in to see stops"
+                    !city.hasLiveBuses -> "Live bus positions aren't published in ${city.label} yet - timetables only"
+                    route != null -> "Loading live buses for ${route.shortName}…"
+                    else -> "Choose a route to see its live buses"
+                }
+                Text(text, Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium)
+            }
+        }
+
+        if (showRoutePicker) {
+            RoutePickerDialog(
+                city = city,
+                onDismiss = { showRoutePicker = false },
+                onPick = { showRoutePicker = false; found = null; nav.mapRoute = it },
+            )
+        }
+
+        FloatingActionButton(
+            onClick = {
+                scope.launch {
+                    currentLocation()?.let { centre = it; centreKey++; found = null }
+                        ?: run { found = "Location isn't available - allow it in Settings > Privacy > Location Services" }
+                }
+            },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 28.dp),
+        ) { Icon(MyLocationIcon, contentDescription = "My location") }
+
+        // Bottom card for a tapped stop
+        selectedStop?.let { stop ->
+            Card(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 88.dp, bottom = 28.dp)) {
+                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stop.name, style = MaterialTheme.typography.titleSmall)
+                        if (stop.code.isNotEmpty()) Text("Stop ${stop.code}", style = MaterialTheme.typography.bodySmall)
+                    }
+                    TextButton(onClick = { nav.open(Screen.Stop(stop.gtfsId)) }) { Text("Departures") }
+                    IconButton(onClick = { selectedStop = null }) { Icon(Icons.Filled.Close, contentDescription = "Close") }
+                }
+            }
+        }
+    }
+}
+
+/** Pick the route whose live buses the map shows: favourites first, or search by number. */
+@Composable
+private fun RoutePickerDialog(city: City, onDismiss: () -> Unit, onPick: (RouteInfo) -> Unit) {
+    val favourites by AppState.prefs.favRoutes.collectAsState()
+    var query by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<RouteInfo>>(emptyList()) }
+    LaunchedEffect(query, favourites) {
+        // Irish cities: buses (the only vehicles with live positions). London: every line and route.
+        val all = AppState.repo.searchRoutes(query, if (city.hasTimetables) TransitMode.BUS else null)
+        results = if (query.isBlank()) all.sortedBy { r -> if (FavouriteRoutes.key(r) in favourites) 0 else 1 } else all
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (city.hasTimetables) "Show buses on route" else "Show live trains or buses") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text(if (city.hasTimetables) "Route number, e.g. ${city.routeExample}" else city.routeHint) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp).padding(top = 8.dp)) {
+                    items(results, key = { it.gtfsId }) { r ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { onPick(r) }.padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RouteBadge(r.shortName, r)
+                            Spacer(Modifier.width(10.dp))
+                            Text(r.longName.ifEmpty { r.agency }, Modifier.weight(1f), maxLines = 1,
+                                overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                            if (FavouriteRoutes.key(r) in favourites) Text("  ★", color = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
             }
-            status?.let { Card { Text(it, Modifier.padding(10.dp), style = MaterialTheme.typography.bodyMedium) } }
-            if (box != null && box!!.latSpan > STOPS_MAX_SPAN) {
-                Card { Text("Zoom in to see stops", Modifier.padding(10.dp), style = MaterialTheme.typography.bodySmall) }
-            }
-            ErrorBanner()
-        }
-        SmallFloatingActionButton(
-            onClick = {
-                scope.launch {
-                    currentLocation()?.let { centre = it; centreKey++ }
-                        ?: run { status = "Location isn't available - allow it in Settings > Privacy > Location Services" }
-                }
-            },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-        ) { Icon(Icons.Filled.LocationOn, contentDescription = "My location") }
-    }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
