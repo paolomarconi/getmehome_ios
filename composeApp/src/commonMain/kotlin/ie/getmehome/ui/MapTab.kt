@@ -59,11 +59,14 @@ import ie.getmehome.data.MapBox
 import ie.getmehome.data.RailSnapshot
 import ie.getmehome.data.RailTrain
 import ie.getmehome.data.RouteInfo
+import ie.getmehome.data.RouteLine
 import ie.getmehome.data.SavedJourney
 import ie.getmehome.data.StopInfo
 import ie.getmehome.data.Time
 import ie.getmehome.data.TransitMode
 import ie.getmehome.data.VehicleInfo
+import ie.getmehome.platform.MapFit
+import ie.getmehome.platform.MapLine
 import ie.getmehome.platform.MapPin
 import ie.getmehome.platform.TransitMap
 import ie.getmehome.platform.currentLocation
@@ -79,13 +82,17 @@ private const val BIKES_MAX_SPAN = 0.06
 /** What was tapped (or pressed) on the map, shown in the card at the bottom. */
 private sealed interface Chosen {
     data class Stop(val stop: StopInfo) : Chosen
+    data class Vehicle(val id: String) : Chosen
     data class Train(val code: String) : Chosen
     data class Dock(val id: String) : Chosen
     data class Spot(val at: LatLon) : Chosen
 }
 
+/** A route as drawn on the map. */
+private class DrawnRoute(val routeId: String, val lines: List<RouteLine>, val stops: List<StopInfo>)
+
 /**
- * The live map: stops in view (tap for departures), the live vehicles of one route, and, when switched on, Irish Rail
+ * The live map: stops in view (tap for departures), the line and live vehicles of one route, and, when switched on, Irish Rail
  * trains and bike share docks. Holding a finger on it offers to plan a trip to or from that spot, or to save it.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -103,15 +110,36 @@ fun MapTab(nav: Navigator) {
     var found by remember { mutableStateOf<String?>(null) }  // a one-off message, such as "no location"
     var status by remember { mutableStateOf<String?>(null) }
 
-    // Stops in view, once zoomed in far enough (a whole city of stops would bury the map).
-    LaunchedEffect(box, version) {
+    // The chosen route's line and stops. The map moves to show all of it when it is chosen, not on coming back later.
+    val route = nav.mapRoute
+    var drawn by remember { mutableStateOf<DrawnRoute?>(null) }
+    LaunchedEffect(route, city, version) {
+        if (drawn?.routeId != route?.gtfsId) drawn = null
+        if (route != null) drawn = DrawnRoute(route.gtfsId, AppState.repo.routeLines(route.gtfsId), AppState.repo.routeStops(route.gtfsId))
+    }
+    var fit by remember { mutableStateOf<MapFit?>(null) }
+    LaunchedEffect(drawn, nav.fitMapRoute) {
+        val d = drawn?.takeIf { nav.fitMapRoute && it.routeId == nav.mapRoute?.gtfsId } ?: return@LaunchedEffect
+        nav.fitMapRoute = false
+        MapBox.around(d.lines.flatMap { it.points }.ifEmpty { d.stops.map { LatLon(it.lat, it.lon) } })?.let { fit = MapFit(it) }
+    }
+    val lineColor = MaterialTheme.colorScheme.primary
+    val lineBackColor = MaterialTheme.colorScheme.tertiary
+    val lines = remember(drawn, lineColor, lineBackColor) {
+        drawn?.lines.orEmpty().map { MapLine(it.points, if (it.direction == 0) lineColor else lineBackColor) }
+    }
+
+    // Stops in view, once zoomed in far enough (a whole city of stops would bury the map); until then, the route's.
+    LaunchedEffect(box, version, drawn) {
         val b = box ?: return@LaunchedEffect
         delay(300) // wait for the map to settle
-        stops = if (b.latSpan <= STOPS_MAX_SPAN) AppState.repo.stopsInBox(b) else emptyList()
+        stops = if (b.latSpan <= STOPS_MAX_SPAN) AppState.repo.stopsInBox(b) else drawn?.stops.orEmpty()
     }
 
     // Live vehicles on the chosen route, refreshed every 15 seconds.
-    val route = nav.mapRoute
+    // London trains' positions are estimated from arrival predictions.
+    val look = remember(route, city) { route?.let { VehicleLook.of(it, city) } }
+    val trainRoute = look?.kind == VehicleLook.Kind.TRAIN
     LaunchedEffect(route, version) {
         vehicles = emptyList()
         if (route == null) { status = null; return@LaunchedEffect }
@@ -125,7 +153,7 @@ fun MapTab(nav: Navigator) {
             status = when {
                 snap == null -> null
                 vehicles.isEmpty() -> "Nothing live on route ${route.shortName} right now"
-                else -> "${vehicles.size} on route ${route.shortName}" +
+                else -> "${vehicles.size} on route ${route.shortName}" + (if (trainRoute) " (approx. positions)" else "") +
                     (snap.fetchedAt?.let { " · updated ${Time.clock(it)}" } ?: "")
             }
             delay(15_000)
@@ -192,7 +220,7 @@ fun MapTab(nav: Navigator) {
             centreKey = centreKey * 100 + city.ordinal, // a new city also moves the map
             stops = stops,
             vehicles = vehicles,
-            vehicleLabel = route?.shortName.orEmpty(),
+            vehicleLook = look,
             pins = pins,
             onStopClick = { chosen = Chosen.Stop(it) },
             onVisibleBoxChanged = { box = it; nav.mapView = city to it },
@@ -202,6 +230,9 @@ fun MapTab(nav: Navigator) {
             onDockClick = { chosen = Chosen.Dock(it.id) },
             onLongPress = { if (city.hasJourneyPlanner) chosen = Chosen.Spot(it) },
             startBox = remember { nav.lastMapBox(city) },
+            onVehicleClick = { chosen = Chosen.Vehicle(it.id) },
+            lines = lines,
+            fit = fit,
         )
 
         // Status strip at the top, as on Android: chips, then one line saying what the map shows.
@@ -217,8 +248,8 @@ fun MapTab(nav: Navigator) {
                 )
                 if (route != null) {
                     ElevatedAssistChip(
-                        onClick = { nav.mapRoute = null; found = null },
-                        label = { Text("Hide buses") },
+                        onClick = { nav.chooseMapRoute(null); found = null },
+                        label = { Text(if (trainRoute) "Hide trains" else "Hide buses") },
                         trailingIcon = { Icon(Icons.Filled.Close, contentDescription = "Clear route") },
                     )
                 }
@@ -246,7 +277,7 @@ fun MapTab(nav: Navigator) {
                     trainsOn && rail != null && b != null && trains.none { b.contains(it.lat, it.lon) } -> "No trains just here - zoom out to see more"
                     box != null && box!!.latSpan > STOPS_MAX_SPAN -> "Zoom in to see stops"
                     !city.hasLiveBuses -> "Live bus positions aren't published in ${city.label} yet - timetables only"
-                    route != null -> "Loading live buses for ${route.shortName}…"
+                    route != null -> "Loading live ${if (trainRoute) "trains" else "buses"} for ${route.shortName}…"
                     else -> "Choose a route to see its live buses"
                 }
                 Text(text, Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium)
@@ -257,7 +288,7 @@ fun MapTab(nav: Navigator) {
             RoutePickerDialog(
                 city = city,
                 onDismiss = { showRoutePicker = false },
-                onPick = { showRoutePicker = false; found = null; nav.mapRoute = it },
+                onPick = { showRoutePicker = false; found = null; nav.chooseMapRoute(it) },
             )
         }
 
@@ -285,6 +316,9 @@ fun MapTab(nav: Navigator) {
                     TextButton(onClick = { nav.open(Screen.Stop(c.stop.gtfsId)) }) { Text("Departures") }
                     IconButton(onClick = close) { Icon(Icons.Filled.Close, contentDescription = "Close") }
                 }
+            }
+            is Chosen.Vehicle -> vehicles.firstOrNull { it.id == c.id }?.let { v ->
+                if (route != null) VehicleCard(v, route, trainRoute, onOpen = { nav.open(Screen.Route(route.gtfsId)) }, close, card)
             }
             is Chosen.Train -> trains.firstOrNull { it.code == c.code }?.let { TrainCard(it, rail?.fetchedAt, close, card) }
             is Chosen.Dock -> bikes?.let { b ->
@@ -326,6 +360,24 @@ private fun SpotCard(
                 TextButton(onClick = onSave) { Text("Save as destination") }
                 TextButton(onClick = onClose) { Text("Cancel") }
             }
+        }
+    }
+}
+
+@Composable
+private fun VehicleCard(v: VehicleInfo, route: RouteInfo, train: Boolean, onOpen: () -> Unit, onClose: () -> Unit, modifier: Modifier) {
+    Card(modifier) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            RouteBadge(route.shortName, route)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(if (v.headsign.isBlank()) route.longName else "To ${v.headsign}", style = MaterialTheme.typography.titleSmall)
+                // A London train has no GPS: its label says how far it is from its next stop.
+                Text(if (train) v.label else "Bus ${v.label.ifBlank { v.id }} · seen at ${Time.clock(v.timestamp)}",
+                    style = MaterialTheme.typography.bodySmall)
+            }
+            TextButton(onClick = onOpen) { Text("Stops") }
+            IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = "Close") }
         }
     }
 }

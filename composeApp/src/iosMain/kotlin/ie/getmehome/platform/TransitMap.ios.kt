@@ -5,6 +5,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asSkiaBitmap
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitView
 import ie.getmehome.data.BikeStation
@@ -13,35 +17,62 @@ import ie.getmehome.data.MapBox
 import ie.getmehome.data.RailTrain
 import ie.getmehome.data.StopInfo
 import ie.getmehome.data.VehicleInfo
+import ie.getmehome.ui.VehicleLook
+import ie.getmehome.ui.VehiclePictures
+import kotlin.math.hypot
 import kotlinx.cinterop.BetaInteropApi
+import kotlinx.cinterop.CValue
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCAction
 import kotlinx.cinterop.ObjCSignatureOverride
+import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.allocArray
+import kotlinx.cinterop.get
+import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.useContents
+import kotlinx.cinterop.usePinned
+import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.Image
+import platform.CoreGraphics.CGPoint
 import platform.CoreGraphics.CGPointMake
 import platform.CoreGraphics.CGRectMake
 import platform.CoreGraphics.CGSizeMake
+import platform.CoreLocation.CLLocationCoordinate2D
 import platform.CoreLocation.CLLocationCoordinate2DMake
 import platform.CoreLocation.CLLocationManager
 import platform.CoreLocation.kCLAuthorizationStatusAuthorizedAlways
 import platform.CoreLocation.kCLAuthorizationStatusAuthorizedWhenInUse
+import platform.Foundation.NSData
 import platform.Foundation.NSSelectorFromString
 import platform.Foundation.NSString
 import platform.Foundation.create
+import platform.Foundation.dataWithBytes
 import platform.MapKit.MKAnnotationProtocol
 import platform.MapKit.MKAnnotationView
+import platform.MapKit.MKAnnotationViewZPriorityMax
 import platform.MapKit.MKCoordinateRegionMake
 import platform.MapKit.MKCoordinateRegionMakeWithDistance
 import platform.MapKit.MKCoordinateSpanMake
+import platform.MapKit.MKMapPointForCoordinate
+import platform.MapKit.MKMapRectMake
 import platform.MapKit.MKMapView
 import platform.MapKit.MKMapViewDelegateProtocol
 import platform.MapKit.MKMarkerAnnotationView
+import platform.MapKit.MKOverlayLevelAboveRoads
+import platform.MapKit.MKOverlayProtocol
+import platform.MapKit.MKOverlayRenderer
 import platform.MapKit.MKPointAnnotation
+import platform.MapKit.MKPolyline
+import platform.MapKit.MKPolylineRenderer
 import platform.MapKit.MKUserLocation
+import platform.MapKit.addOverlay
+import platform.MapKit.removeOverlay
 import platform.UIKit.NSFontAttributeName
 import platform.UIKit.NSForegroundColorAttributeName
 import platform.UIKit.UIBezierPath
 import platform.UIKit.UIColor
+import platform.UIKit.UIEdgeInsetsMake
+import platform.UIKit.UIEvent
 import platform.UIKit.UIFont
 import platform.UIKit.UIGestureRecognizerStateBegan
 import platform.UIKit.UIGraphicsImageRenderer
@@ -55,7 +86,16 @@ import platform.darwin.NSObject
 private class StopPin(val stop: StopInfo) : MKPointAnnotation()
 
 /** A live vehicle. */
-private class VehiclePin(val vehicleId: String, val text: String) : MKPointAnnotation()
+private class VehiclePin(var vehicle: VehicleInfo) : MKPointAnnotation()
+
+/** A vehicle's picture has room around it for the arrowhead; only the middle takes taps, so stops nearby still do. */
+@OptIn(ExperimentalForeignApi::class)
+private class VehicleView(pin: VehiclePin) : MKAnnotationView(annotation = pin, reuseIdentifier = "vehicle") {
+    override fun pointInside(point: CValue<CGPoint>, withEvent: UIEvent?): Boolean {
+        val middle = VehiclePictures.SIZE / 2.0
+        return point.useContents { hypot(x - middle, y - middle) } <= 24.0
+    }
+}
 
 /** An Irish Rail train. */
 private class TrainPin(var train: RailTrain) : MKPointAnnotation()
@@ -73,7 +113,7 @@ private fun rgb(hex: Int) = UIColor(
 )
 
 /**
- * The small pictures for trains and docks, drawn as the Android app does: a coloured dot with a white edge, with
+ * The small pictures for stops, trains and docks, drawn as the Android app does: a coloured dot with a white edge, with
  * text inside it (bikes at a dock) or beside it (a train's code).
  */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
@@ -88,7 +128,12 @@ private object Badges {
     fun train(t: RailTrain, withCode: Boolean): UIImage =
         dot(if (!t.running) 0x9E9E9E else if (t.isDart) 0x2E9E3E else 0x00665E, radius = 7.0, beside = if (withCode) t.code else "")
 
-    private fun dot(color: Int, radius: Double, inside: String = "", beside: String = ""): UIImage =
+    /** A white dot with a teal edge. */
+    val stop: UIImage by lazy { dot(0xFFFFFF, radius = 5.0, edge = 0x00796B, edgeWidth = 2.5) }
+
+    private fun dot(
+        color: Int, radius: Double, inside: String = "", beside: String = "", edge: Int = 0xFFFFFF, edgeWidth: Double = 1.5,
+    ): UIImage =
         made.getOrPut("$color $radius $inside $beside") {
             val besideAt = BADGE / 2 + radius + 3
             val width = if (beside.isEmpty()) BADGE else besideAt + size(beside).first + 2
@@ -97,8 +142,8 @@ private object Badges {
                     CGRectMake(BADGE / 2 - radius, BADGE / 2 - radius, radius * 2, radius * 2))
                 rgb(color).setFill()
                 circle.fill()
-                UIColor.whiteColor.setStroke()
-                circle.lineWidth = 1.5
+                rgb(edge).setStroke()
+                circle.lineWidth = edgeWidth
                 circle.stroke()
                 if (inside.isNotEmpty()) {
                     val (w, h) = size(inside)
@@ -122,6 +167,14 @@ private object Badges {
         NSString.create(string = text).drawAtPoint(CGPointMake(x, y), withAttributes = style(color))
 }
 
+/** A picture drawn by the shared code, for UIKit; [scale] is its pixels to a point. */
+@OptIn(ExperimentalForeignApi::class)
+private fun ImageBitmap.toUIImage(scale: Double): UIImage {
+    val png = Image.makeFromBitmap(asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)!!.bytes
+    val data = png.usePinned { NSData.dataWithBytes(it.addressOf(0), png.size.toULong()) }
+    return UIImage(data = data, scale = scale)
+}
+
 /** Zoomed in at least this far (degrees of latitude on screen), trains show their codes. */
 private const val TRAIN_CODES_MAX_SPAN = 0.165
 
@@ -133,7 +186,12 @@ private class MapController : NSObject(), MKMapViewDelegateProtocol {
     var onTrainClick: (RailTrain) -> Unit = {}
     var onDockClick: (BikeStation) -> Unit = {}
     var onLongPress: (LatLon) -> Unit = {}
-    var vehicleLabel: String = ""
+    var onVehicleClick: (VehicleInfo) -> Unit = {}
+    private var pictures: VehiclePictures? = null
+    private var vehicleLook: VehicleLook? = null
+    private var vehicleScale = 1f
+    private val vehicleImages = mutableMapOf<ImageBitmap, UIImage>()
+    private val lineColors = mutableMapOf<MKPolyline, Color>()
     private val stopPins = mutableMapOf<String, StopPin>()
     private val vehiclePins = mutableMapOf<String, VehiclePin>()
     private val trainPins = mutableMapOf<String, TrainPin>()
@@ -222,17 +280,57 @@ private class MapController : NSObject(), MKMapViewDelegateProtocol {
         }
     }
 
-    fun showVehicles(map: MKMapView, vehicles: List<VehicleInfo>) {
+    fun showLines(map: MKMapView, lines: List<MapLine>) {
+        lineColors.keys.forEach { map.removeOverlay(it) }
+        lineColors.clear()
+        lines.forEach { l ->
+            val line = memScoped {
+                val coords = allocArray<CLLocationCoordinate2D>(l.points.size)
+                l.points.forEachIndexed { i, p -> coords[i].latitude = p.lat; coords[i].longitude = p.lon }
+                MKPolyline.polylineWithCoordinates(coords, l.points.size.toULong())
+            }
+            lineColors[line] = l.color // before it is added: the map asks for its colour then
+            map.addOverlay(line, level = MKOverlayLevelAboveRoads)
+        }
+    }
+
+    override fun mapView(mapView: MKMapView, rendererForOverlay: MKOverlayProtocol): MKOverlayRenderer =
+        MKPolylineRenderer(overlay = rendererForOverlay).apply {
+            val c = lineColors[rendererForOverlay as? MKPolyline] ?: Color.Black
+            strokeColor = UIColor(red = c.red.toDouble(), green = c.green.toDouble(), blue = c.blue.toDouble(), alpha = 0.75)
+            lineWidth = 4.0
+        }
+
+    /** Moves the map to show all of [box], clear of the buttons at the top. */
+    fun fit(map: MKMapView, box: MapBox) {
+        val (left, top) = MKMapPointForCoordinate(CLLocationCoordinate2DMake(box.north, box.west)).useContents { x to y }
+        val (right, bottom) = MKMapPointForCoordinate(CLLocationCoordinate2DMake(box.south, box.east)).useContents { x to y }
+        map.setVisibleMapRect(MKMapRectMake(left, top, right - left, bottom - top),
+            edgePadding = UIEdgeInsetsMake(150.0, 36.0, 48.0, 36.0), animated = true)
+    }
+
+    private fun drawVehicle(view: MKAnnotationView, v: VehicleInfo) {
+        val picture = pictures?.get(vehicleLook ?: return, v.bearing, vehicleScale) ?: return
+        view.image = vehicleImages.getOrPut(picture) { picture.toUIImage(VehiclePictures.PIXELS.toDouble()) }
+    }
+
+    fun showVehicles(map: MKMapView, vehicles: List<VehicleInfo>, look: VehicleLook?, with: VehiclePictures) {
+        pictures = with
+        if (look != vehicleLook) vehicleImages.clear()
+        vehicleLook = look
         val wanted = vehicles.associateBy { it.id }
         (vehiclePins.keys - wanted.keys).forEach { id -> vehiclePins.remove(id)?.let { map.removeAnnotation(it) } }
         wanted.values.forEach { v ->
             val pin = vehiclePins.getOrPut(v.id) {
-                VehiclePin(v.id, vehicleLabel.ifBlank { v.label }).also { p ->
+                VehiclePin(v).also { p ->
+                    p.setTitle("${look?.label.orEmpty()} to ${v.headsign}") // read out by VoiceOver
                     p.setCoordinate(CLLocationCoordinate2DMake(v.lat, v.lon))
                     map.addAnnotation(p)
                 }
             }
+            pin.vehicle = v
             pin.setCoordinate(CLLocationCoordinate2DMake(v.lat, v.lon)) // moves the existing marker
+            map.viewForAnnotation(pin)?.let { drawVehicle(it, v) }
         }
     }
 
@@ -258,6 +356,11 @@ private class MapController : NSObject(), MKMapViewDelegateProtocol {
                 trainCodes = codes
                 trainPins.values.forEach { pin -> mapView.viewForAnnotation(pin)?.let { drawTrain(it, pin.train) } }
             }
+            val scale = VehiclePictures.scaleFor(span.latitudeDelta)
+            if (scale != vehicleScale) {
+                vehicleScale = scale
+                vehiclePins.values.forEach { pin -> mapView.viewForAnnotation(pin)?.let { drawVehicle(it, pin.vehicle) } }
+            }
             val halfLat = span.latitudeDelta / 2
             val halfLon = span.longitudeDelta / 2
             onVisibleBoxChanged(
@@ -275,10 +378,11 @@ private class MapController : NSObject(), MKMapViewDelegateProtocol {
     @ObjCSignatureOverride
     override fun mapView(mapView: MKMapView, didSelectAnnotationView: MKAnnotationView) {
         val pin = didSelectAnnotationView.annotation
-        if (pin !is StopPin && pin !is TrainPin && pin !is DockPin) return
+        if (pin !is StopPin && pin !is VehiclePin && pin !is TrainPin && pin !is DockPin) return
         mapView.deselectAnnotation(pin, animated = false) // so it can be tapped again
         when (pin) {
             is StopPin -> onStopClick(pin.stop)
+            is VehiclePin -> onVehicleClick(pin.vehicle)
             is TrainPin -> onTrainClick(pin.train)
             is DockPin -> onDockClick(pin.dock)
         }
@@ -286,46 +390,32 @@ private class MapController : NSObject(), MKMapViewDelegateProtocol {
 
     override fun mapView(mapView: MKMapView, viewForAnnotation: MKAnnotationProtocol): MKAnnotationView? {
         if (viewForAnnotation is MKUserLocation) return null // the standard blue dot
-        if (viewForAnnotation is TrainPin || viewForAnnotation is DockPin) {
+        if (viewForAnnotation is VehiclePin) {
+            val view = mapView.dequeueReusableAnnotationViewWithIdentifier("vehicle") ?: VehicleView(viewForAnnotation)
+            view.annotation = viewForAnnotation
+            view.canShowCallout = false
+            view.zPriority = MKAnnotationViewZPriorityMax // never under a stop
+            drawVehicle(view, viewForAnnotation.vehicle)
+            return view
+        }
+        if (viewForAnnotation is StopPin || viewForAnnotation is TrainPin || viewForAnnotation is DockPin) {
             val view = mapView.dequeueReusableAnnotationViewWithIdentifier("badge")
                 ?: MKAnnotationView(annotation = viewForAnnotation, reuseIdentifier = "badge")
             view.annotation = viewForAnnotation
             view.canShowCallout = false
             if (viewForAnnotation is TrainPin) drawTrain(view, viewForAnnotation.train)
-            if (viewForAnnotation is DockPin) {
-                view.image = Badges.dock(viewForAnnotation.dock)
+            else {
+                view.image = if (viewForAnnotation is DockPin) Badges.dock(viewForAnnotation.dock) else Badges.stop
                 view.centerOffset = CGPointMake(0.0, 0.0)
             }
             return view
         }
-        val reuse = when (viewForAnnotation) {
-            is StopPin -> "stop"
-            is VehiclePin -> "vehicle"
-            else -> "place"
-        }
-        val view = (mapView.dequeueReusableAnnotationViewWithIdentifier(reuse) as? MKMarkerAnnotationView)
-            ?: MKMarkerAnnotationView(annotation = viewForAnnotation, reuseIdentifier = reuse)
+        val view = (mapView.dequeueReusableAnnotationViewWithIdentifier("place") as? MKMarkerAnnotationView)
+            ?: MKMarkerAnnotationView(annotation = viewForAnnotation, reuseIdentifier = "place")
         view.annotation = viewForAnnotation
-        when (viewForAnnotation) {
-            is StopPin -> {
-                view.markerTintColor = UIColor(red = 0.0, green = 0.475, blue = 0.420, alpha = 1.0) // #00796B, the theme's teal
-                view.glyphText = null
-                view.displayPriority = 500f
-                view.canShowCallout = false
-            }
-            is VehiclePin -> {
-                view.markerTintColor = UIColor(red = 1.0, green = 0.702, blue = 0.0, alpha = 1.0) // #FFB300
-                view.glyphText = viewForAnnotation.text.take(4)
-                view.displayPriority = 1000f
-                view.canShowCallout = false
-            }
-            else -> {
-                view.markerTintColor = UIColor.redColor
-                view.glyphText = null
-                view.displayPriority = 1000f
-                view.canShowCallout = true
-            }
-        }
+        view.markerTintColor = UIColor.redColor
+        view.displayPriority = 1000f
+        view.canShowCallout = true
         return view
     }
 }
@@ -343,7 +433,7 @@ actual fun TransitMap(
     centreKey: Int,
     stops: List<StopInfo>,
     vehicles: List<VehicleInfo>,
-    vehicleLabel: String,
+    vehicleLook: VehicleLook?,
     pins: List<MapPin>,
     onStopClick: (StopInfo) -> Unit,
     onVisibleBoxChanged: (MapBox) -> Unit,
@@ -353,7 +443,11 @@ actual fun TransitMap(
     onDockClick: (BikeStation) -> Unit,
     onLongPress: (LatLon) -> Unit,
     startBox: MapBox?,
+    onVehicleClick: (VehicleInfo) -> Unit,
+    lines: List<MapLine>,
+    fit: MapFit?,
 ) {
+    val pictures = rememberTextMeasurer().let { remember(it) { VehiclePictures(it) } }
     val controller = remember { MapController() }
     val map = remember {
         MKMapView().apply {
@@ -369,7 +463,7 @@ actual fun TransitMap(
     controller.onTrainClick = onTrainClick
     controller.onDockClick = onDockClick
     controller.onLongPress = onLongPress
-    controller.vehicleLabel = vehicleLabel
+    controller.onVehicleClick = onVehicleClick
 
     LaunchedEffect(centreKey) {
         val opening = controller.lastCentreKey == Int.MIN_VALUE
@@ -378,7 +472,9 @@ actual fun TransitMap(
         map.showsUserLocation = locationAllowed()
     }
     LaunchedEffect(stops) { controller.showStops(map, stops) }
-    LaunchedEffect(vehicles) { controller.showVehicles(map, vehicles) }
+    LaunchedEffect(vehicles, vehicleLook, pictures) { controller.showVehicles(map, vehicles, vehicleLook, pictures) }
+    LaunchedEffect(lines) { controller.showLines(map, lines) }
+    LaunchedEffect(fit) { if (fit != null) controller.fit(map, fit.box) }
     LaunchedEffect(trains) { controller.showTrains(map, trains) }
     LaunchedEffect(docks) { controller.showDocks(map, docks) }
     LaunchedEffect(pins) { controller.showPins(map, pins) }

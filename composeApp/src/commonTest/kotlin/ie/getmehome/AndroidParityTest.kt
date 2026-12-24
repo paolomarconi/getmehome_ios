@@ -8,15 +8,16 @@ import ie.getmehome.data.FavouriteRoutes
 import ie.getmehome.data.LatLon
 import ie.getmehome.data.RouteInfo
 import ie.getmehome.data.Stadia
+import ie.getmehome.ui.VehicleLook
 import ie.getmehome.ui.formatDistance
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 
 /** The Android app's tests for the logic both apps share, so the two keep giving the same answers. */
 class AndroidParityTest {
@@ -89,6 +90,10 @@ class AndroidParityTest {
         assertEquals("Adult pay as you go fares", City.LONDON.fareLabel(FareCategory.CHILD))
         assertEquals("Child Leap fares", City.DUBLIN.fareLabel(FareCategory.CHILD))
         assertEquals(setOf("bus", "tube", "rail"), City.LONDON.modes.map { it.serverName }.toSet())
+    }
+
+    @Test fun trainLabelsFitOnATrain() {
+        assertEquals(listOf("VIC", "H&C", "DLR"), listOf("Victoria", "Hammersmith & City", "DLR").map(VehicleLook::trainLabel))
     }
 
     @Test fun distances() {

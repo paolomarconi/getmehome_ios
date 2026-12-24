@@ -80,6 +80,11 @@ class Navigator {
 
     /** The route whose live vehicles the map shows (set from a route screen). */
     var mapRoute by mutableStateOf<RouteInfo?>(null)
+        private set
+    /** Set when a route is chosen, until the map has moved to show all of it. */
+    var fitMapRoute by mutableStateOf(false)
+
+    fun chooseMapRoute(r: RouteInfo?) { mapRoute = r; fitMapRoute = r != null }
 
     /** Where the map was last looking, so it opens there again. */
     var mapView: Pair<City, MapBox>? = null
@@ -97,7 +102,7 @@ class Navigator {
         stack.removeAll { (it is Screen.Journey && it.journey.id == id) || (it is Screen.EditJourney && it.journey.id == id) }
     }
 
-    fun showRouteOnMap(r: RouteInfo) { mapRoute = r; selectTab(Tab.MAP) }
+    fun showRouteOnMap(r: RouteInfo) { chooseMapRoute(r); selectTab(Tab.MAP) }
 }
 
 @Composable

@@ -143,6 +143,13 @@ class TransitRepository(private val api: ApiClient = ApiClient()) {
         api.get(path("routes", routeGtfsId, "stops")).arr("stops").objects().map { it.toStop() }
     }
 
+    /** The route's lines on the map, the most used first; empty if the operator doesn't publish them. */
+    suspend fun routeLines(routeGtfsId: String): List<RouteLine> = call(emptyList()) {
+        api.get(path("routes", routeGtfsId, "shapes")).arr("shapes").objects().map { s ->
+            RouteLine(s.int("direction"), s.arr("points").mapNotNull { (it as? JsonArray).latLon() })
+        }.filter { it.points.size > 1 }
+    }
+
     /** The next departures at a stop, or null if they couldn't be loaded (an empty list means there really are none). */
     suspend fun departures(stopGtfsId: String, limit: Int = 40): List<LiveDeparture>? = call(null) {
         api.get(path("stops", stopGtfsId, "departures"), mapOf("limit" to "$limit"))
