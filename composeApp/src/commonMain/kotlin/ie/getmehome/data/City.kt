@@ -19,7 +19,7 @@ import kotlin.math.hypot
  * Cities the app covers. Dublin, Cork, Limerick, Galway and Waterford have full timetables and journey planning
  * (all from the national TFI feed); Belfast has timetables and planning from Translink (no live bus positions yet);
  * Manchester and Birmingham have timetables, planning and live buses from England's Bus Open Data Service;
- * London is live data.
+ * London has live data instead of timetables, and its journeys are planned by Transport for London.
  */
 enum class City(
     val id: String,
@@ -51,6 +51,8 @@ enum class City(
     val fareName: String = "Leap",
     /** Explains the fare estimates under journey results; null = the TFI Leap Card wording. */
     val fareNote: String? = null,
+    /** False where journey plans always show adult fares, whatever fare type is chosen (London). */
+    val hasFareCategories: Boolean = true,
 ) {
     DUBLIN(
         "dublin", "Dublin", 53.3498, -6.2603, listOf("v1"),
@@ -147,13 +149,17 @@ enum class City(
     LONDON(
         "london", "London", 51.5072, -0.1276, listOf("v1", "london"),
         listOf(TransitMode.BUS, TransitMode.TUBE, TransitMode.RAIL),
-        hasTimetables = false, hasJourneyPlanner = false, bikeScheme = "Santander Cycles",
-        dataCredit = "Data provided by Transport for London. Bus positions: Bus Open Data Service " +
+        hasTimetables = false, hasJourneyPlanner = true, bikeScheme = "Santander Cycles",
+        dataCredit = "Data and journey plans provided by Transport for London. Bus positions: Bus Open Data Service " +
             "(contains public sector information licensed under the Open Government Licence v3.0). " +
             "Underground and Overground train positions are estimates.",
         backdrop = Res.drawable.city_london, landmark = "the Houses of Parliament",
         photoCredit = "",
-        routeHint = "Line or route, e.g. Victoria, 25",
+        routeHint = "Line or route, e.g. Victoria, 25", hasTfi90 = false,
+        fareName = "pay as you go",
+        fareNote = "Fares are adult pay as you go: £1.85 covers any buses and trams for an hour, and Tube and train " +
+            "prices come from TfL. \"+\" or \"Fare varies\" means TfL gave no price for part of the trip.",
+        hasFareCategories = false,
     );
 
     /** "Rail" reads as "Overground" in London, and the Luas is a tram in England. */
@@ -162,6 +168,9 @@ enum class City(
         (this == MANCHESTER || this == BIRMINGHAM) && m == TransitMode.LUAS -> "Tram"
         else -> m.label
     }
+
+    /** Whose fares journey plans show, e.g. "Adult Leap fares". */
+    fun fareLabel(c: FareCategory): String = "${(if (hasFareCategories) c else FareCategory.ADULT).label} $fareName fares"
 
     /** Rough distance in km from a point to the city centre. */
     fun distanceKm(lat: Double, lon: Double): Double =

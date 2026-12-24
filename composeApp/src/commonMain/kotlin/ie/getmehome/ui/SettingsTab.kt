@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -36,7 +38,9 @@ import ie.getmehome.data.City
 import ie.getmehome.data.CityFares
 import ie.getmehome.data.FareCategory
 import ie.getmehome.data.Prefs
+import ie.getmehome.platform.deviceDetails
 import ie.getmehome.platform.openUrl
+import io.ktor.http.encodeURLParameter
 import kotlinx.coroutines.launch
 
 @Composable
@@ -59,12 +63,20 @@ fun SettingsTab() {
                 }
             }
             FaresCard(city, fare)
+            FeedbackCard(city)
             InfoCard("About") {
                 Text("Get Me Home! ${AppConfig.VERSION} for iPhone", style = MaterialTheme.typography.bodyMedium)
                 Text(city.dataCredit, style = MaterialTheme.typography.bodySmall)
+                if (AppState.stadia.isAvailable) {
+                    Text("Cycling routes and walks with preferences: © Stadia Maps and its data sources " +
+                        "(stadiamaps.com/attribution).", style = MaterialTheme.typography.bodySmall)
+                }
                 Text(
                     "No account, no ads. To find stops and plan journeys, the Get Me Home! server receives the map " +
-                        "area you're looking at and the start and end of each journey you plan - nothing else about you.",
+                        "area you're looking at and the start and end of each journey you plan - nothing else about you. " +
+                        "London journeys are passed to Transport for London to plan." +
+                        if (AppState.stadia.isAvailable) " Stadia Maps receives the start and end of a cycling route, a walk " +
+                            "with preferences or a walk in London when you open one." else "",
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Row {
@@ -125,6 +137,23 @@ private fun CityCard() {
     }
 }
 
+/** "Send feedback": opens the user's own email app with a message started; nothing is sent until they send it. */
+@Composable
+private fun FeedbackCard(city: City) {
+    InfoCard("Send feedback") {
+        Text("Found a problem, or have an idea? Tell me about it by email.", style = MaterialTheme.typography.bodyMedium)
+        Button(onClick = {
+            val body = "\n\n\n---\nThese details help find problems. Delete them if you like.\n" +
+                "App ${AppConfig.VERSION} · ${city.label}\n$deviceDetails"
+            openUrl("mailto:${AppConfig.FEEDBACK_EMAIL}?subject=${"Get Me Home! feedback".encodeURLParameter()}" +
+                "&body=${body.encodeURLParameter()}")
+        }) { Text("Send feedback") }
+        SelectionContainer {
+            Text("Or write to ${AppConfig.FEEDBACK_EMAIL}", style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
 /** The active city's fares, as on Android. */
 @Composable
 private fun FaresCard(city: City, fare: FareCategory) {
@@ -142,6 +171,10 @@ private fun FaresCard(city: City, fare: FareCategory) {
             }
         }
         sheet.notes.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+        if (city == City.LONDON) {
+            Text("Journey plans use these fares for buses and trams, and TfL's own prices for the Tube and trains.",
+                style = MaterialTheme.typography.bodySmall)
+        }
         TextButton(onClick = { openUrl(sheet.sourceUrl) }) { Text("Fares from ${sheet.source}") }
     }
 }

@@ -1,10 +1,38 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.kotlinSerialization)
+}
+
+// Stadia Maps key, for cycling routes and walking preferences: stadiaKey=... in local/stadia.properties (never
+// committed; the same file as the Android project), or -PstadiaKey=... Without one the app builds and hides them.
+val stadiaKeyFile = rootProject.layout.projectDirectory.file("local/stadia.properties")
+val stadiaKey: Provider<String> = providers.gradleProperty("stadiaKey")
+    .orElse(providers.fileContents(stadiaKeyFile).asText.map { text ->
+        Properties().apply { load(text.reader()) }.getProperty("stadiaKey", "")
+    })
+    .orElse("")
+    .map { it.trim() }
+
+abstract class WriteStadiaKey : DefaultTask() {
+    @get:Input abstract val key: Property<String>
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+    @TaskAction fun write() {
+        require(key.get().all { it.isLetterOrDigit() || it == '-' || it == '_' }) { "The Stadia Maps key has unexpected characters" }
+        outputDir.file("ie/getmehome/StadiaKey.kt").get().asFile.apply { parentFile.mkdirs() }.writeText(
+            "package ie.getmehome\n\ninternal object StadiaKey {\n    const val VALUE = \"${key.get()}\"\n}\n",
+        )
+    }
+}
+
+val writeStadiaKey by tasks.registering(WriteStadiaKey::class) {
+    key.set(stadiaKey)
+    outputDir.set(layout.buildDirectory.dir("generated/stadiaKey"))
 }
 
 kotlin {
@@ -22,6 +50,8 @@ kotlin {
     jvm("desktop")
 
     sourceSets {
+        commonMain { kotlin.srcDir(writeStadiaKey) }
+        commonTest.dependencies { implementation(kotlin("test")) }
         commonMain.dependencies {
             implementation(compose.runtime)
             implementation(compose.foundation)

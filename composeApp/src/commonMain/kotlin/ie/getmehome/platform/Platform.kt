@@ -13,6 +13,9 @@ import ie.getmehome.data.VehicleInfo
 /** "iPhone" or "desktop", for wording. */
 expect val platformName: String
 
+/** Device and system version, for feedback emails, e.g. "iPhone · iOS 26.1 · build 1004". */
+expect val deviceDetails: String
+
 /** The phone's position, asking for permission the first time; null if refused or not found within ~15 s. */
 expect suspend fun currentLocation(): LatLon?
 
@@ -42,3 +45,7 @@ expect fun TransitMap(
     onStopClick: (StopInfo) -> Unit,
     onVisibleBoxChanged: (MapBox) -> Unit,
 )
+
+/** A still picture of a route on the map, fitted to its line. It ignores touches, so the page scrolls past it. */
+@Composable
+expect fun RouteMap(line: List<LatLon>, modifier: Modifier)
