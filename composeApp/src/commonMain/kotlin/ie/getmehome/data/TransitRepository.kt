@@ -183,14 +183,40 @@ class TransitRepository(private val api: ApiClient = ApiClient()) {
     }
 
     /** Bike share docks in [c] with their live bikes and spaces; empty if there are none or they can't be loaded. */
-    suspend fun bikeStations(c: City): List<BikeStation> = try {
-        api.get(listOf("v1", "bikes"), mapOf("city" to c.id)).arr("stations").objects().map {
-            BikeStation(it.str("id"), it.str("name"), it.dbl("lat"), it.dbl("lon"), it.int("bikes"), it.int("spaces"), it.bool("open", true))
-        }
+    suspend fun bikeStations(c: City): List<BikeStation> = bikes(c)?.stations.orEmpty()
+
+    /** The same with when they were counted, or null if they can't be loaded. */
+    suspend fun bikes(c: City): BikeSnapshot? = extra {
+        val o = api.get(listOf("v1", "bikes"), mapOf("city" to c.id))
+        BikeSnapshot(
+            stations = o.arr("stations").objects().map {
+                BikeStation(it.str("id"), it.str("name"), it.dbl("lat"), it.dbl("lon"), it.int("bikes"), it.int("spaces"),
+                    it.bool("open", true), it.int("ebikes"))
+            },
+            fetchedAt = o.longOrNull("at"),
+            scheme = o.str("scheme").ifBlank { c.bikeScheme },
+        )
+    }
+
+    /** Live positions of every Irish Rail train in the country, or null if they can't be loaded. */
+    suspend fun irishRailTrains(): RailSnapshot? = extra {
+        val o = api.get(listOf("v1", "rail", "trains"))
+        RailSnapshot(
+            trains = o.arr("trains").objects().map {
+                RailTrain(it.str("code"), it.dbl("lat"), it.dbl("lon"), it.str("status"), it.str("direction"),
+                    it.str("kind", "train"), it.arr("lines").strings())
+            }.distinctBy { it.code },
+            fetchedAt = o.longOrNull("fetchedAt"),
+        )
+    }
+
+    /** Trains and hire bikes are extras from other operators: a failure gives null, with no error banner. */
+    private suspend fun <T> extra(block: suspend () -> T): T? = try {
+        block()
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        emptyList() // hire bikes are an extra on "Cycle there": no error banner for them
+        null
     }
 
     // ---- journey planning -------------------------------------------------------------------------------

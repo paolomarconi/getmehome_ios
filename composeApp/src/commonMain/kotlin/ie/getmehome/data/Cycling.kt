@@ -14,6 +14,7 @@ data class BikeStation(
     val bikes: Int,
     val spaces: Int,
     val open: Boolean,
+    val ebikes: Int = 0,
 )
 
 /** Picks docks and works out rough times for "Cycle there". No network: see [Stadia.cycle] for the real route. */

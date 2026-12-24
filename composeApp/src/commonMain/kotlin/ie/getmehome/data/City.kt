@@ -169,6 +169,15 @@ enum class City(
         else -> m.label
     }
 
+    /** The kinds of transport to choose from when planning a journey. */
+    fun planModeLabel(m: TransitMode): String = when {
+        this == DUBLIN && m == TransitMode.RAIL -> "Train / DART"
+        this == LONDON && m == TransitMode.BUS -> "Bus / tram"
+        this == LONDON && m == TransitMode.TUBE -> "Tube / DLR"
+        this == LONDON && m == TransitMode.RAIL -> "Overground / train"
+        else -> modeLabel(m)
+    }
+
     /** Whose fares journey plans show, e.g. "Adult Leap fares". */
     fun fareLabel(c: FareCategory): String = "${(if (hasFareCategories) c else FareCategory.ADULT).label} $fareName fares"
 

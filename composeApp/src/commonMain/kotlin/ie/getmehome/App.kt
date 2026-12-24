@@ -5,10 +5,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
@@ -23,24 +23,30 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import ie.getmehome.data.LatLon
-import ie.getmehome.data.RouteInfo
 import androidx.compose.ui.unit.dp
+import ie.getmehome.data.City
+import ie.getmehome.data.LatLon
+import ie.getmehome.data.MapBox
+import ie.getmehome.data.RouteInfo
+import ie.getmehome.data.SavedJourney
 import ie.getmehome.ui.FitText
 import ie.getmehome.ui.GetMeHomeTheme
-import ie.getmehome.ui.MapIcon
-import ie.getmehome.ui.ServerErrorBanner
 import ie.getmehome.ui.HomeTab
+import ie.getmehome.ui.JourneyEditor
+import ie.getmehome.ui.JourneyScreen
+import ie.getmehome.ui.MapIcon
 import ie.getmehome.ui.MapTab
 import ie.getmehome.ui.PlanScreen
 import ie.getmehome.ui.RouteScreen
 import ie.getmehome.ui.SavedTab
 import ie.getmehome.ui.SearchTab
+import ie.getmehome.ui.ServerErrorBanner
 import ie.getmehome.ui.SettingsTab
 import ie.getmehome.ui.StopScreen
 
@@ -58,7 +64,12 @@ enum class Tab(val label: String, val icon: ImageVector) {
 sealed interface Screen {
     data class Stop(val stopId: String) : Screen
     data class Route(val routeId: String) : Screen
-    data class Plan(val to: LatLon, val toLabel: String, val from: LatLon? = null, val fromLabel: String? = null) : Screen
+    /** Ways from here to a place, leaving now. [mapSpot]: a spot pressed on the map, named by its address once found. */
+    data class Plan(val to: LatLon, val toLabel: String, val mapSpot: Boolean = false) : Screen
+    /** Choosing a journey's ends, time and transport. */
+    data class EditJourney(val journey: SavedJourney) : Screen
+    /** Ways to make a planned journey, saved or not. */
+    data class Journey(val journey: SavedJourney) : Screen
 }
 
 /** Simple navigation: a tab, plus a stack of screens opened from it. */
@@ -70,9 +81,21 @@ class Navigator {
     /** The route whose live vehicles the map shows (set from a route screen). */
     var mapRoute by mutableStateOf<RouteInfo?>(null)
 
+    /** Where the map was last looking, so it opens there again. */
+    var mapView: Pair<City, MapBox>? = null
+
+    fun lastMapBox(city: City): MapBox? = mapView?.takeIf { it.first == city }?.second
+
     fun selectTab(t: Tab) { tab = t; stack.clear() }
     fun open(s: Screen) { stack.add(s) }
     fun back() { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }
+
+    /** Shows the ways to make [j], in place of any screens already open on it. */
+    fun planJourney(j: SavedJourney) { closeJourney(j.id); open(Screen.Journey(j)) }
+
+    fun closeJourney(id: String) {
+        stack.removeAll { (it is Screen.Journey && it.journey.id == id) || (it is Screen.EditJourney && it.journey.id == id) }
+    }
 
     fun showRouteOnMap(r: RouteInfo) { mapRoute = r; selectTab(Tab.MAP) }
 }
@@ -107,6 +130,8 @@ fun App() {
                     is Screen.Stop -> StopScreen(top.stopId, nav)
                     is Screen.Route -> RouteScreen(top.routeId, nav)
                     is Screen.Plan -> PlanScreen(top, nav)
+                    is Screen.EditJourney -> key(top) { JourneyEditor(top.journey, nav) }
+                    is Screen.Journey -> key(top) { JourneyScreen(top.journey, nav) }
                     null -> when (nav.tab) {
                         Tab.MAP -> MapTab(nav)
                         Tab.SEARCH -> SearchTab(nav)

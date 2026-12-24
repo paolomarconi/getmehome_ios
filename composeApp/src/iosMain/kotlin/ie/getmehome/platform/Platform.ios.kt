@@ -2,16 +2,19 @@ package ie.getmehome.platform
 
 import ie.getmehome.data.LatLon
 import ie.getmehome.data.Place
+import kotlin.coroutines.resume
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCSignatureOverride
 import kotlinx.cinterop.useContents
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
+import platform.CoreLocation.CLGeocoder
 import platform.CoreLocation.CLLocation
 import platform.CoreLocation.CLLocationCoordinate2DMake
 import platform.CoreLocation.CLLocationManager
 import platform.CoreLocation.CLLocationManagerDelegateProtocol
+import platform.CoreLocation.CLPlacemark
 import platform.CoreLocation.kCLAuthorizationStatusAuthorizedAlways
 import platform.CoreLocation.kCLAuthorizationStatusAuthorizedWhenInUse
 import platform.CoreLocation.kCLAuthorizationStatusNotDetermined
@@ -26,7 +29,6 @@ import platform.MapKit.MKMapItem
 import platform.UIKit.UIApplication
 import platform.UIKit.UIDevice
 import platform.darwin.NSObject
-import kotlin.coroutines.resume
 
 actual val platformName: String = "iPhone"
 
@@ -34,7 +36,7 @@ actual val deviceDetails: String
     get() = with(UIDevice.currentDevice) { "$model · $systemName $systemVersion" } +
         " · build ${NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleVersion") ?: "?"}"
 
-/** One location request at a time; the manager and its delegate must stay referenced while it runs. */
+/** One location request; it must stay referenced (see [running]) while it runs, as its manager only holds it weakly. */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 private class OneShotLocation(private val done: (LatLon?) -> Unit) : NSObject(), CLLocationManagerDelegateProtocol {
     val manager = CLLocationManager()
@@ -77,15 +79,18 @@ private class OneShotLocation(private val done: (LatLon?) -> Unit) : NSObject(),
     }
 }
 
-private var running: OneShotLocation? = null
+/** Requests in progress. Two screens can each be waiting for one. */
+private val running = mutableSetOf<OneShotLocation>()
 
 actual suspend fun currentLocation(): LatLon? = withTimeoutOrNull(15_000) {
     suspendCancellableCoroutine { cont ->
-        val request = OneShotLocation { value ->
-            running = null
+        var request: OneShotLocation? = null
+        request = OneShotLocation { value ->
+            request?.let { running -= it }
             if (cont.isActive) cont.resume(value)
         }
-        running = request
+        running += request
+        cont.invokeOnCancellation { running -= request }
         request.start()
     }
 }
@@ -108,6 +113,20 @@ actual suspend fun searchPlaces(query: String, near: LatLon): List<Place> = susp
             Place(label, lat, lon)
         }.orEmpty()
         if (cont.isActive) cont.resume(places)
+    }
+}
+
+@OptIn(ExperimentalForeignApi::class)
+actual suspend fun describePlace(at: LatLon): String? = withTimeoutOrNull(10_000) {
+    suspendCancellableCoroutine { cont ->
+        val geocoder = CLGeocoder()
+        cont.invokeOnCancellation { geocoder.cancelGeocode() }
+        geocoder.reverseGeocodeLocation(CLLocation(latitude = at.lat, longitude = at.lon)) { found, _ ->
+            val p = found?.firstOrNull() as? CLPlacemark
+            // The name is the house number and street, or a landmark such as "Trinity College".
+            val address = listOfNotNull(p?.name, p?.locality, p?.postalCode).filter { it.isNotBlank() }.distinct().joinToString(", ")
+            if (cont.isActive) cont.resume(address.ifEmpty { null })
+        }
     }
 }
 

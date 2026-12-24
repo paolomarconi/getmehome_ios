@@ -45,6 +45,8 @@ import ie.getmehome.data.StreetRoute
 import ie.getmehome.data.Time
 import ie.getmehome.platform.RouteMap
 
+private const val DOCKS_USEFUL_FOR_S = 30 * 60L  // live dock numbers mean nothing for a journey later on
+
 /** Whether "Cycle there" makes sense for this trip (and can be worked out in this build). */
 fun canCycle(from: LatLon, to: LatLon): Boolean = AppState.stadia.isAvailable && Cycling.isSensible(from, to)
 
@@ -56,10 +58,10 @@ private sealed interface RideUi {
 
 /**
  * "Cycle there", under the public transport options: one line with a rough time until it's opened. Opening it asks
- * for the route, on your own bike or, with a dock near both ends, on a hire bike.
+ * for the route, on your own bike or, with a dock near both ends, on a hire bike. [timeEpoch] null = leaving now.
  */
 @Composable
-fun CycleCard(from: LatLon, to: LatLon, toHome: Boolean, city: City) {
+fun CycleCard(from: LatLon, to: LatLon, toHome: Boolean, city: City, timeEpoch: Long? = null, arriveBy: Boolean = false) {
     var expanded by remember(from, to) { mutableStateOf(false) }
     var hireBike by remember { mutableStateOf(AppState.prefs.cycleHireBike) }
     var docks by remember(from, to) { mutableStateOf<Cycling.Docks?>(null) }
@@ -70,7 +72,8 @@ fun CycleCard(from: LatLon, to: LatLon, toHome: Boolean, city: City) {
 
     LaunchedEffect(expanded, from, to) {
         if (!expanded || docksChecked) return@LaunchedEffect
-        docks = Cycling.docks(AppState.repo.bikeStations(city), from, to)
+        val soon = timeEpoch == null || timeEpoch - Time.nowEpoch() < DOCKS_USEFUL_FOR_S
+        docks = if (soon) Cycling.docks(AppState.repo.bikeStations(city), from, to) else null
         docksChecked = true
     }
     LaunchedEffect(expanded, docksChecked, onHireBike, attempt, from, to) {
@@ -125,7 +128,7 @@ fun CycleCard(from: LatLon, to: LatLon, toHome: Boolean, city: City) {
                         Text("Couldn't get a cycling route just now.", style = MaterialTheme.typography.bodyMedium)
                         TextButton(onClick = { attempt++ }, contentPadding = PaddingValues(0.dp)) { Text("Try again") }
                     }
-                    is RideUi.Ready -> RideDetails(s.route, docks.takeIf { onHireBike }, s.route.minutes + walking)
+                    is RideUi.Ready -> RideDetails(s.route, docks.takeIf { onHireBike }, s.route.minutes + walking, timeEpoch, arriveBy)
                 }
             }
         }
@@ -133,10 +136,11 @@ fun CycleCard(from: LatLon, to: LatLon, toHome: Boolean, city: City) {
 }
 
 @Composable
-private fun RideDetails(route: StreetRoute, docks: Cycling.Docks?, minutes: Int) {
+private fun RideDetails(route: StreetRoute, docks: Cycling.Docks?, minutes: Int, timeEpoch: Long?, arriveBy: Boolean) {
     var showSteps by remember(route) { mutableStateOf(false) }
     Text(
-        "Arrive about ${Time.clock(Time.nowEpoch() + minutes * 60L)} · ${formatDistance(route.distanceM)} of cycling",
+        (if (arriveBy && timeEpoch != null) "Leave by ${Time.clock(timeEpoch - minutes * 60L)}"
+            else "Arrive about ${Time.clock((timeEpoch ?: Time.nowEpoch()) + minutes * 60L)}") + " · ${formatDistance(route.distanceM)} of cycling",
         style = MaterialTheme.typography.bodyMedium,
     )
     if (docks != null) {
