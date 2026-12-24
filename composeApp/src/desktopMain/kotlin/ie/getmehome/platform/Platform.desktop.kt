@@ -1,8 +1,10 @@
 package ie.getmehome.platform
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,9 +20,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.unit.dp
+import ie.getmehome.data.BikeStation
 import ie.getmehome.data.LatLon
 import ie.getmehome.data.MapBox
 import ie.getmehome.data.Place
+import ie.getmehome.data.RailTrain
 import ie.getmehome.data.StopInfo
 import ie.getmehome.data.VehicleInfo
 import java.awt.Desktop
@@ -37,11 +41,15 @@ actual suspend fun currentLocation(): LatLon? = null
 /** Apple Maps search only exists on the iPhone. */
 actual suspend fun searchPlaces(query: String, near: LatLon): List<Place> = emptyList()
 
+/** Addresses come from Apple on the iPhone. */
+actual suspend fun describePlace(at: LatLon): String? = null
+
 actual fun openUrl(url: String) {
     runCatching { Desktop.getDesktop().browse(URI(url)) }
 }
 
-/** A stand-in for Apple Maps: lists the stops around the city centre so the rest of the app can be tried. */
+/** A stand-in for Apple Maps: lists the stops, trains and docks around the city centre so the rest of the app can be tried. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 actual fun TransitMap(
     modifier: Modifier,
@@ -53,6 +61,12 @@ actual fun TransitMap(
     pins: List<MapPin>,
     onStopClick: (StopInfo) -> Unit,
     onVisibleBoxChanged: (MapBox) -> Unit,
+    trains: List<RailTrain>,
+    docks: List<BikeStation>,
+    onTrainClick: (RailTrain) -> Unit,
+    onDockClick: (BikeStation) -> Unit,
+    onLongPress: (LatLon) -> Unit,
+    startBox: MapBox?,
 ) {
     LaunchedEffect(centreKey) {
         val d = 0.01 // about 1 km: close enough in for stops to load
@@ -62,10 +76,17 @@ actual fun TransitMap(
         LazyColumn(Modifier.padding(top = 150.dp)) {
             item {
                 Text(
-                    "Desktop test: Apple Maps shows here on iPhone. ${vehicles.size} live vehicles in view.",
-                    Modifier.padding(16.dp),
+                    "Desktop test: Apple Maps shows here on iPhone. ${vehicles.size} live vehicles in view. " +
+                        "Hold here to press the city centre.",
+                    Modifier.combinedClickable(onLongClick = { onLongPress(centre) }) {}.padding(16.dp),
                     style = MaterialTheme.typography.bodySmall,
                 )
+            }
+            items(trains.take(5), key = { "train ${it.code}" }) { t ->
+                Text("Train ${t.code}", Modifier.fillMaxWidth().clickable { onTrainClick(t) }.padding(16.dp, 8.dp))
+            }
+            items(docks.take(5), key = { "dock ${it.id}" }) { d ->
+                Text("${d.name}: ${d.bikes} bikes", Modifier.fillMaxWidth().clickable { onDockClick(d) }.padding(16.dp, 8.dp))
             }
             items(stops.take(60), key = { it.gtfsId }) { s ->
                 Column(Modifier.fillMaxWidth().clickable { onStopClick(s) }.padding(16.dp, 8.dp)) {

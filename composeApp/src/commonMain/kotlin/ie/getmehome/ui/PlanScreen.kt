@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -47,14 +48,25 @@ import ie.getmehome.Navigator
 import ie.getmehome.Screen
 import ie.getmehome.data.City
 import ie.getmehome.data.JourneyOption
+import ie.getmehome.data.JourneyPoint
 import ie.getmehome.data.LatLon
 import ie.getmehome.data.LegView
 import ie.getmehome.data.PlanResult
+import ie.getmehome.data.SavedPlace
 import ie.getmehome.data.Time
+import ie.getmehome.data.newId
 import ie.getmehome.platform.currentLocation
+import ie.getmehome.platform.describePlace
 import ie.getmehome.platform.platformName
 
-/** Journey options from here (or a chosen start) to a destination, leaving now. */
+/** Where a trip from "here" starts: the phone's position (the desktop test window has no GPS, so its city's centre). */
+suspend fun startHere(city: City): LatLon? =
+    currentLocation() ?: if (platformName == "desktop") LatLon(city.lat, city.lon) else null
+
+const val NO_LOCATION = "Your location isn't available. Allow location for Get Me Home! in the phone's Settings, then try again."
+private val fromHere = if (platformName == "desktop") "From the city centre" else "From your location"
+
+/** Ways from here to a place, leaving now. */
 @Composable
 fun PlanScreen(target: Screen.Plan, nav: Navigator) {
     val city by AppState.prefs.activeCity.collectAsState()
@@ -62,73 +74,96 @@ fun PlanScreen(target: Screen.Plan, nav: Navigator) {
     val places by AppState.prefs.places.collectAsState()
     val home by AppState.prefs.home.collectAsState()
     val toHome = home?.let { it.lat == target.to.lat && it.lon == target.to.lon } == true
-    var result by remember(target) { mutableStateOf<PlanResult?>(null) }
-    var start by remember(target) { mutableStateOf<LatLon?>(null) }  // where the shown result starts from
-    val fromText = target.fromLabel ?: if (platformName == "desktop") "From the city centre" else "From your location"
     var refresh by remember { mutableIntStateOf(0) }
+    var address by remember(target) { mutableStateOf<String?>(null) }
+    LaunchedEffect(target) { if (target.mapSpot) address = describePlace(target.to) }
 
-    LaunchedEffect(target, refresh, fare) {
-        result = null
-        start = null
-        // The desktop test window has no GPS, so it plans from the city centre.
-        val from = target.from ?: currentLocation()
-            ?: if (platformName == "desktop") LatLon(city.lat, city.lon) else null
-        if (from == null) {
-            result = PlanResult(emptyList(), message = "Your location isn't available. Allow location for Get Me Home! " +
-                "in the phone's Settings, then try again.")
-            return@LaunchedEffect
-        }
-        result = AppState.repo.plan(from, target.to, fare)
-        start = from
-    }
-
-    val shortName = target.toLabel.substringBefore(',')
+    val label = address ?: target.toLabel
+    val shortName = if (target.mapSpot && address == null) "this spot" else label.substringBefore(',')
     Column(Modifier.fillMaxSize()) {
-        TitleBar("Get me to $shortName", onBack = nav::back) {
+        TitleBar(if (target.mapSpot) "Get me here!" else "Get me to $shortName", onBack = nav::back) {
             if (places.none { it.lat == target.to.lat && it.lon == target.to.lon } && !toHome) {
-                IconButton(onClick = { savePlace(target.toLabel, target.to) }) {
+                IconButton(onClick = { savePlace(label, target.to) }) {
                     Icon(Icons.Filled.Star, contentDescription = "Save this place")
                 }
             }
             IconButton(onClick = { refresh++ }) { Icon(Icons.Filled.Refresh, contentDescription = "Plan again") }
         }
         Text(
-            "To: ${target.toLabel}\n$fromText · ${city.fareLabel(fare)}",
+            "To: $label\n$fromHere · ${city.fareLabel(fare)}",
             Modifier.padding(horizontal = 16.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        val r = result
-        val cycleFrom = start?.takeIf { canCycle(it, target.to) }
-        Refreshable(onRefresh = { refresh++ }) {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp)) {
-                when {
-                    r == null -> item {
-                        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                            Spacer(Modifier.width(12.dp))
-                            Text("Working out the best ways to $shortName…")
-                        }
-                        JourneyPlaceholders()
-                    }
-                    r.alreadyHome -> item { Hint("You're already there!") }
-                    r.options.isEmpty() -> {
-                        item { Hint(r.message ?: "No journeys found right now.") }
-                        if (cycleFrom != null) item(key = "cycle") { CycleCard(cycleFrom, target.to, toHome, city) }
-                    }
-                    else -> {
-                        items(r.options, key = { it.id }) { option -> JourneyCard(option, if (toHome) "home" else shortName, nav) }
-                        if (cycleFrom != null) item(key = "cycle") { CycleCard(cycleFrom, target.to, toHome, city) }
-                        item {
-                            Text(
-                                (if (city == City.LONDON) "Times are from Transport for London. " else "") + (city.fareNote ?: "Fares are estimates for a TFI Leap Card."),
-                                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
+        PlanFromHere(target.to, shortName, toHome, nav, refresh, onRefresh = { refresh++ })
+    }
+}
+
+/** Plans from here to [to], leaving now, and lists the ways under [header]. A new [refresh] number plans again. */
+@Composable
+fun PlanFromHere(
+    to: LatLon, name: String, toHome: Boolean, nav: Navigator, refresh: Int, onRefresh: () -> Unit,
+    header: LazyListScope.() -> Unit = {},
+) {
+    val city by AppState.prefs.activeCity.collectAsState()
+    val fare by AppState.prefs.fareCategory.collectAsState()
+    var result by remember(to) { mutableStateOf<PlanResult?>(null) }
+    var start by remember(to) { mutableStateOf<LatLon?>(null) }  // where the shown result starts from
+
+    LaunchedEffect(to, refresh, fare, city) {
+        result = null
+        start = null
+        val from = startHere(city)
+        result = if (from == null) PlanResult(emptyList(), message = NO_LOCATION) else AppState.repo.plan(from, to, fare)
+        start = from
+    }
+
+    Refreshable(onRefresh = { onRefresh() }) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp)) {
+            header()
+            journeyOptions(result, start, to, name, toHome, city, nav)
+        }
+    }
+}
+
+/** The ways to make a trip, or how finding them is going ([result] null = still working). [timeEpoch] null = leaving now. */
+fun LazyListScope.journeyOptions(
+    result: PlanResult?, from: LatLon?, to: LatLon?, name: String, toHome: Boolean, city: City, nav: Navigator,
+    timeEpoch: Long? = null, arriveBy: Boolean = false,
+) {
+    fun cycle() {
+        if (from != null && to != null && canCycle(from, to)) {
+            item(key = "cycle") { CycleCard(from, to, toHome, city, timeEpoch, arriveBy) }
+        }
+    }
+    when {
+        result == null -> item {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(12.dp))
+                Text(if (toHome) "Working out the best ways home…" else "Working out the best ways to $name…")
+            }
+            JourneyPlaceholders()
+        }
+        result.alreadyHome -> item { Hint(if (toHome) "You're already home!" else "You're already there!") }
+        result.options.isEmpty() -> {
+            item { Hint(result.message ?: "No journeys found.") }
+            cycle()
+        }
+        else -> {
+            items(result.options, key = { it.id }) { option -> JourneyCard(option, if (toHome) "home" else name, nav) }
+            cycle()
+            item {
+                Text(
+                    (when {
+                        city == City.LONDON -> "Times are from Transport for London. "
+                        timeEpoch != null -> "Times are from the timetable for that day; live changes only show close to the time. "
+                        else -> ""
+                    }) + (city.fareNote ?: "Fares are estimates for a TFI Leap Card."),
+                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
@@ -196,7 +231,7 @@ private fun JourneyCard(o: JourneyOption, destinationName: String, nav: Navigato
                             o.rides == 0 -> "Walk all the way"
                             leaveIn <= 0 -> "Leave now"
                             leaveIn < 120 -> "Leave in $leaveIn min"
-                            else -> "Leave at ${Time.clock(o.leaveEpoch)}"
+                            else -> "Leave at ${Time.whenText(o.leaveEpoch)}"
                         }
                     )
                     append(" · walk $walkMin min")
@@ -234,3 +269,7 @@ private fun JourneyCard(o: JourneyOption, destinationName: String, nav: Navigato
 
 /** Plans from the current location; used by the Saved tab. */
 fun planTo(nav: Navigator, to: LatLon, label: String) = nav.open(Screen.Plan(to, label))
+
+/** Saves a place found by search or on the map into Saved places. */
+fun savePlace(label: String, at: LatLon, name: String = label.substringBefore(",").ifBlank { label }) =
+    AppState.prefs.addPlace(SavedPlace(newId(), name.trim().take(40), at.lat, at.lon, if (label == JourneyPoint.MAP_SPOT) "" else label))

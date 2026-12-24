@@ -44,6 +44,7 @@ class Prefs(private val s: Settings = Settings()) {
         _favStops.value = readList(key(KEY_FAV_STOPS, city))
         _favRoutes.value = readList(key(KEY_FAV_ROUTES, city))
         _places.value = readPlaces(city)
+        _journeys.value = readJourneys(city)
     }
 
     // ---- home ---------------------------------------------------------------------------------------------
@@ -164,6 +165,37 @@ class Prefs(private val s: Settings = Settings()) {
         s.putString(key(KEY_PLACES, _activeCity.value), json.toString())
     }
 
+    // ---- saved journeys -----------------------------------------------------------------------------------
+    private val _journeys = MutableStateFlow(readJourneys(_activeCity.value))
+    /** Planned journeys kept in the active city. */
+    val journeys: StateFlow<List<SavedJourney>> = _journeys.asStateFlow()
+
+    /** Adds [j], or replaces the saved journey with the same id. */
+    fun saveJourney(j: SavedJourney) {
+        val list = _journeys.value
+        writeJourneys(if (list.any { it.id == j.id }) list.map { if (it.id == j.id) j else it } else list + j)
+    }
+
+    fun deleteJourney(id: String) = writeJourneys(_journeys.value.filterNot { it.id == id })
+
+    private fun readJourneys(city: City) = SavedJourney.listFromJson(s.getStringOrNull(key(KEY_JOURNEYS, city)))
+
+    private fun writeJourneys(list: List<SavedJourney>) {
+        _journeys.value = list
+        s.putString(key(KEY_JOURNEYS, _activeCity.value), SavedJourney.listToJson(list))
+    }
+
+    // ---- map ----------------------------------------------------------------------------------------------
+    /** The map also shows live Irish Rail trains. */
+    var showTrains: Boolean
+        get() = s.getBoolean(KEY_SHOW_TRAINS, false)
+        set(v) = s.putBoolean(KEY_SHOW_TRAINS, v)
+
+    /** The map also shows bike share docks. */
+    var showBikes: Boolean
+        get() = s.getBoolean(KEY_SHOW_BIKES, false)
+        set(v) = s.putBoolean(KEY_SHOW_BIKES, v)
+
     companion object {
         const val CITY_AUTO = "auto"
         private const val KEY_CITY_PREF = "city_preference"
@@ -178,5 +210,8 @@ class Prefs(private val s: Settings = Settings()) {
         private const val KEY_WALK_AVOID_STEPS = "walk_avoid_steps"
         private const val KEY_CYCLE_HIRE = "cycle_hire_bike"
         private const val KEY_PLACES = "saved_places"
+        private const val KEY_JOURNEYS = "journeys"
+        private const val KEY_SHOW_TRAINS = "show_trains"
+        private const val KEY_SHOW_BIKES = "show_bikes"
     }
 }

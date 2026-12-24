@@ -24,9 +24,12 @@ import ie.getmehome.platform.platformName
 import ie.getmehome.platform.searchPlaces
 import kotlinx.coroutines.delay
 
-/** A box to type an address or place, with matches underneath (Apple Maps search, near the active city). */
+/**
+ * A box to type an address or place, with matches underneath (Apple Maps search, near the active city).
+ * [onTyping] says whether something is typed, for pages that make room for the matches.
+ */
 @Composable
-fun PlaceSearch(label: String, onPick: (Place) -> Unit, modifier: Modifier = Modifier) {
+fun PlaceSearch(label: String, onPick: (Place) -> Unit, modifier: Modifier = Modifier, onTyping: (Boolean) -> Unit = {}) {
     val city by AppState.prefs.activeCity.collectAsState()
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<Place>>(emptyList()) }
@@ -42,7 +45,7 @@ fun PlaceSearch(label: String, onPick: (Place) -> Unit, modifier: Modifier = Mod
     Column(modifier) {
         OutlinedTextField(
             value = query,
-            onValueChange = { query = it },
+            onValueChange = { query = it; onTyping(it.isNotBlank()) },
             singleLine = true,
             label = { Text(label) },
             placeholder = { Text("Address, place or Eircode") },
@@ -51,7 +54,7 @@ fun PlaceSearch(label: String, onPick: (Place) -> Unit, modifier: Modifier = Mod
         results.forEach { p ->
             Text(
                 p.label,
-                Modifier.fillMaxWidth().clickable { onPick(p); query = ""; results = emptyList() }.padding(8.dp, 10.dp),
+                Modifier.fillMaxWidth().clickable { onPick(p); query = ""; results = emptyList(); onTyping(false) }.padding(8.dp, 10.dp),
                 style = MaterialTheme.typography.bodyMedium,
             )
             HorizontalDivider()

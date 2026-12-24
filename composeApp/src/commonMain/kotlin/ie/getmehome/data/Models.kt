@@ -115,7 +115,38 @@ data class WalkStep(val text: String, val distanceM: Int, val maneuver: String)
 /** A place found by the phone's map search (an address, a shop, a landmark). */
 data class Place(val label: String, val lat: Double, val lon: Double)
 
-/** The visible part of the map, for loading the stops in view. */
-data class MapBox(val south: Double, val west: Double, val north: Double, val east: Double) {
+/** The visible part of the map, for loading the stops in view. [centre] is the point in the very middle of the view. */
+data class MapBox(
+    val south: Double,
+    val west: Double,
+    val north: Double,
+    val east: Double,
+    val centre: LatLon = LatLon((south + north) / 2, (west + east) / 2),
+) {
     val latSpan: Double get() = north - south
+
+    fun contains(lat: Double, lon: Double): Boolean = lat in south..north && lon in west..east
 }
+
+/** A live Irish Rail train (DART, commuter or Intercity), from Irish Rail's realtime service. */
+data class RailTrain(
+    val code: String,
+    val lat: Double,
+    val lon: Double,
+    /** "running" or "not_started" (waiting at its first station). */
+    val status: String,
+    val direction: String,
+    /** "dart" or "train". */
+    val kind: String,
+    /** Irish Rail's own message, e.g. ["P511", "Cobh to Cork", "Expected Departure 09:30"]. */
+    val lines: List<String>,
+) {
+    val running: Boolean get() = status == "running"
+    val isDart: Boolean get() = kind == "dart"
+    /** "Cobh to Cork" when the message has it. */
+    val route: String get() = lines.getOrNull(1) ?: direction
+}
+
+data class RailSnapshot(val trains: List<RailTrain>, val fetchedAt: Long?)
+
+data class BikeSnapshot(val stations: List<BikeStation>, val fetchedAt: Long?, val scheme: String)

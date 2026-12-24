@@ -12,14 +12,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ElevatedAssistChip
+import androidx.compose.material3.ElevatedFilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,29 +42,52 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ie.getmehome.AppState
 import ie.getmehome.Navigator
 import ie.getmehome.Screen
+import ie.getmehome.data.BikeSnapshot
+import ie.getmehome.data.BikeStation
 import ie.getmehome.data.City
 import ie.getmehome.data.FavouriteRoutes
+import ie.getmehome.data.HomePlace
+import ie.getmehome.data.JourneyPoint
 import ie.getmehome.data.LatLon
 import ie.getmehome.data.MapBox
+import ie.getmehome.data.RailSnapshot
+import ie.getmehome.data.RailTrain
 import ie.getmehome.data.RouteInfo
+import ie.getmehome.data.SavedJourney
 import ie.getmehome.data.StopInfo
 import ie.getmehome.data.Time
 import ie.getmehome.data.TransitMode
 import ie.getmehome.data.VehicleInfo
+import ie.getmehome.platform.MapPin
 import ie.getmehome.platform.TransitMap
 import ie.getmehome.platform.currentLocation
+import ie.getmehome.platform.describePlace
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Zoomed in at least this far (degrees of latitude on screen) before stops are shown. */
 private const val STOPS_MAX_SPAN = 0.035
+/** And this far before bike docks are. */
+private const val BIKES_MAX_SPAN = 0.06
 
-/** The live map: stops in view (tap for departures), and the live vehicles of one route. */
+/** What was tapped (or pressed) on the map, shown in the card at the bottom. */
+private sealed interface Chosen {
+    data class Stop(val stop: StopInfo) : Chosen
+    data class Train(val code: String) : Chosen
+    data class Dock(val id: String) : Chosen
+    data class Spot(val at: LatLon) : Chosen
+}
+
+/**
+ * The live map: stops in view (tap for departures), the live vehicles of one route, and, when switched on, Irish Rail
+ * trains and bike share docks. Holding a finger on it offers to plan a trip to or from that spot, or to save it.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MapTab(nav: Navigator) {
@@ -107,7 +133,57 @@ fun MapTab(nav: Navigator) {
     }
 
     var showRoutePicker by remember { mutableStateOf(false) }
-    var selectedStop by remember(city) { mutableStateOf<StopInfo?>(null) }
+    var chosen by remember(city) { mutableStateOf<Chosen?>(null) }
+    var savingSpot by remember { mutableStateOf<LatLon?>(null) }
+
+    // Irish Rail trains and bike docks, each refreshed every 30 seconds while shown. If a refresh fails, the last ones stay.
+    var showTrains by remember { mutableStateOf(AppState.prefs.showTrains) }
+    var rail by remember { mutableStateOf<RailSnapshot?>(null) }
+    var railFailed by remember { mutableStateOf(false) }
+    val trainsOn = showTrains && city.hasTimetables
+    LaunchedEffect(trainsOn) {
+        while (trainsOn) {
+            val latest = AppState.repo.irishRailTrains()
+            railFailed = latest == null
+            if (latest != null) rail = latest
+            delay(30_000)
+        }
+        rail = null
+        railFailed = false
+    }
+    var showBikes by remember { mutableStateOf(AppState.prefs.showBikes) }
+    var bikes by remember(city) { mutableStateOf<BikeSnapshot?>(null) }
+    var bikesFailed by remember(city) { mutableStateOf(false) }
+    LaunchedEffect(showBikes, city) {
+        while (showBikes) {
+            val latest = AppState.repo.bikes(city)
+            bikesFailed = latest == null
+            if (latest != null) bikes = latest
+            delay(30_000)
+        }
+        bikes = null
+        bikesFailed = false
+    }
+    val trains = rail?.trains.orEmpty()
+    val docks = remember(bikes, box) {
+        val b = box?.takeIf { it.latSpan <= BIKES_MAX_SPAN }
+        bikes?.stations.orEmpty().filter { b != null && b.contains(it.lat, it.lon) }
+    }
+    val spot = (chosen as? Chosen.Spot)?.at
+    val pins = remember(spot) { listOfNotNull(spot?.let { MapPin(it.lat, it.lon, "This spot") }) }
+
+    // Home gets its street address as its name when one is found, unless it has been changed again by then.
+    fun setHome(at: LatLon) {
+        val home = HomePlace(at.lat, at.lon, "Home (set on map)")
+        AppState.prefs.setHome(home)
+        found = "Home is now this spot"
+        scope.launch {
+            val address = describePlace(at)
+            if (address != null && AppState.prefs.home.value == home) AppState.prefs.setHome(home.copy(label = address))
+            delay(4_000)
+            if (found == "Home is now this spot") found = null
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
         TransitMap(
@@ -117,9 +193,15 @@ fun MapTab(nav: Navigator) {
             stops = stops,
             vehicles = vehicles,
             vehicleLabel = route?.shortName.orEmpty(),
-            pins = emptyList(),
-            onStopClick = { selectedStop = it },
-            onVisibleBoxChanged = { box = it },
+            pins = pins,
+            onStopClick = { chosen = Chosen.Stop(it) },
+            onVisibleBoxChanged = { box = it; nav.mapView = city to it },
+            trains = trains,
+            docks = docks,
+            onTrainClick = { chosen = Chosen.Train(it.code) },
+            onDockClick = { chosen = Chosen.Dock(it.id) },
+            onLongPress = { if (city.hasJourneyPlanner) chosen = Chosen.Spot(it) },
+            startBox = remember { nav.lastMapBox(city) },
         )
 
         // Status strip at the top, as on Android: chips, then one line saying what the map shows.
@@ -140,9 +222,28 @@ fun MapTab(nav: Navigator) {
                         trailingIcon = { Icon(Icons.Filled.Close, contentDescription = "Clear route") },
                     )
                 }
+                if (city.hasTimetables) {
+                    ElevatedFilterChip(
+                        selected = showTrains,
+                        onClick = { showTrains = !showTrains; AppState.prefs.showTrains = showTrains },
+                        label = { Text("Trains") },
+                        leadingIcon = { Icon(TrainIcon, contentDescription = null, Modifier.size(18.dp)) },
+                    )
+                }
+                ElevatedFilterChip(
+                    selected = showBikes,
+                    onClick = { showBikes = !showBikes; AppState.prefs.showBikes = showBikes },
+                    label = { Text("Bikes") },
+                    leadingIcon = { Icon(BikeIcon, contentDescription = null, Modifier.size(18.dp)) },
+                )
             }
             Surface(shape = MaterialTheme.shapes.small, tonalElevation = 3.dp, shadowElevation = 2.dp) {
+                val b = box
                 val text = found ?: status ?: when {
+                    trainsOn && railFailed && rail == null -> "Live trains aren't available right now"
+                    showBikes && bikesFailed && bikes == null -> "Live bikes aren't available right now"
+                    showBikes && b != null && b.latSpan > BIKES_MAX_SPAN -> "Zoom in to see bikes"
+                    trainsOn && rail != null && b != null && trains.none { b.contains(it.lat, it.lon) } -> "No trains just here - zoom out to see more"
                     box != null && box!!.latSpan > STOPS_MAX_SPAN -> "Zoom in to see stops"
                     !city.hasLiveBuses -> "Live bus positions aren't published in ${city.label} yet - timetables only"
                     route != null -> "Loading live buses for ${route.shortName}…"
@@ -170,18 +271,101 @@ fun MapTab(nav: Navigator) {
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 28.dp),
         ) { Icon(MyLocationIcon, contentDescription = "My location") }
 
-        // Bottom card for a tapped stop
-        selectedStop?.let { stop ->
-            Card(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 88.dp, bottom = 28.dp)) {
+        // Bottom card for whatever was tapped or pressed
+        val close = { chosen = null }
+        val card = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 88.dp, bottom = 28.dp)
+        when (val c = chosen) {
+            null -> Unit
+            is Chosen.Stop -> Card(card) {
                 Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(stop.name, style = MaterialTheme.typography.titleSmall)
-                        if (stop.code.isNotEmpty()) Text("Stop ${stop.code}", style = MaterialTheme.typography.bodySmall)
+                        Text(c.stop.name, style = MaterialTheme.typography.titleSmall)
+                        if (c.stop.code.isNotEmpty()) Text("Stop ${c.stop.code}", style = MaterialTheme.typography.bodySmall)
                     }
-                    TextButton(onClick = { nav.open(Screen.Stop(stop.gtfsId)) }) { Text("Departures") }
-                    IconButton(onClick = { selectedStop = null }) { Icon(Icons.Filled.Close, contentDescription = "Close") }
+                    TextButton(onClick = { nav.open(Screen.Stop(c.stop.gtfsId)) }) { Text("Departures") }
+                    IconButton(onClick = close) { Icon(Icons.Filled.Close, contentDescription = "Close") }
                 }
             }
+            is Chosen.Train -> trains.firstOrNull { it.code == c.code }?.let { TrainCard(it, rail?.fetchedAt, close, card) }
+            is Chosen.Dock -> bikes?.let { b ->
+                b.stations.firstOrNull { it.id == c.id }?.let { DockCard(it, b.scheme, b.fetchedAt, close, card) }
+            }
+            is Chosen.Spot -> SpotCard(
+                onGo = { close(); nav.open(Screen.Plan(c.at, JourneyPoint.MAP_SPOT, mapSpot = true)) },
+                onPlan = { asStart -> close(); nav.open(Screen.EditJourney(SavedJourney.fromMap(c.at, asStart))) },
+                onHome = { close(); setHome(c.at) },
+                onSave = { close(); savingSpot = c.at },
+                onClose = close,
+                modifier = card,
+            )
+        }
+    }
+    savingSpot?.let { AddDestinationDialog(onDismiss = { savingSpot = null }, spot = it) }
+}
+
+/** What to do with a spot held on the map. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SpotCard(
+    onGo: () -> Unit, onPlan: (asStart: Boolean) -> Unit, onHome: () -> Unit, onSave: () -> Unit, onClose: () -> Unit, modifier: Modifier,
+) {
+    Card(modifier) {
+        Column(Modifier.padding(12.dp)) {
+            Button(onClick = onGo, modifier = Modifier.fillMaxWidth()) {
+                Icon(DirectionsIcon, contentDescription = null)
+                Text("  Get me here!")
+            }
+            Text("Plan a journey…", Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelMedium)
+            FlowRow {
+                TextButton(onClick = { onPlan(true) }) { Text("From here") }
+                TextButton(onClick = { onPlan(false) }) { Text("To here") }
+            }
+            Text("Or use this spot as…", Modifier.padding(top = 2.dp), style = MaterialTheme.typography.labelMedium)
+            FlowRow {
+                TextButton(onClick = onHome) { Text("Home") }
+                TextButton(onClick = onSave) { Text("Save as destination") }
+                TextButton(onClick = onClose) { Text("Cancel") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrainCard(train: RailTrain, fetchedAt: Long?, onClose: () -> Unit, modifier: Modifier) {
+    LiveCard(
+        TrainIcon,
+        (if (train.isDart) "DART · " else "Irish Rail · ") + train.route,
+        train.lines.drop(2),
+        listOfNotNull(
+            "Train ${train.code}", train.direction.ifBlank { null }, if (train.running) null else "not left yet",
+            fetchedAt?.let { "updated ${Time.clock(it)}" },
+        ).joinToString(" · "),
+        onClose, modifier,
+    )
+}
+
+@Composable
+private fun DockCard(dock: BikeStation, scheme: String, fetchedAt: Long?, onClose: () -> Unit, modifier: Modifier) {
+    val count = if (!dock.open) "Closed right now" else buildString {
+        append("${dock.bikes} bike${if (dock.bikes == 1) "" else "s"}")
+        if (dock.ebikes > 0) append(" (${dock.ebikes} electric)")
+        append(" · ${dock.spaces} space${if (dock.spaces == 1) "" else "s"}")
+    }
+    LiveCard(BikeIcon, dock.name, listOf(count), scheme + fetchedAt?.let { " · updated ${Time.clock(it)}" }.orEmpty(), onClose, modifier)
+}
+
+@Composable
+private fun LiveCard(icon: ImageVector, title: String, lines: List<String>, small: String, onClose: () -> Unit, modifier: Modifier) {
+    Card(modifier) {
+        Row(Modifier.padding(12.dp)) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                Text(small, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = "Close") }
         }
     }
 }

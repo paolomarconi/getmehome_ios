@@ -2,9 +2,11 @@ package ie.getmehome.platform
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import ie.getmehome.data.BikeStation
 import ie.getmehome.data.LatLon
 import ie.getmehome.data.MapBox
 import ie.getmehome.data.Place
+import ie.getmehome.data.RailTrain
 import ie.getmehome.data.StopInfo
 import ie.getmehome.data.VehicleInfo
 
@@ -22,6 +24,9 @@ expect suspend fun currentLocation(): LatLon?
 /** Addresses, landmarks and shops matching [query], near [near] (Apple Maps search on iPhone). */
 expect suspend fun searchPlaces(query: String, near: LatLon): List<Place>
 
+/** The street address at a point, e.g. "12 Pearse Street, Dublin", or null if none could be found. */
+expect suspend fun describePlace(at: LatLon): String?
+
 /** Opens a web page in the browser. */
 expect fun openUrl(url: String)
 
@@ -29,9 +34,10 @@ expect fun openUrl(url: String)
 data class MapPin(val lat: Double, val lon: Double, val title: String)
 
 /**
- * The map: Apple Maps on iPhone. Shows [stops] (tap one to open it), live [vehicles], and the user's position.
+ * The map: Apple Maps on iPhone. Shows [stops], Irish Rail [trains] and bike share [docks] (tap one to choose it),
+ * live [vehicles], and the user's position. Holding a finger on the map reports the spot to [onLongPress].
  * [onVisibleBoxChanged] reports the visible area after the user moves the map, so the stops in view can load.
- * When [centre] changes the map moves there.
+ * When [centreKey] changes the map moves to [centre]. It opens on [startBox] if there is one, otherwise on [centre].
  */
 @Composable
 expect fun TransitMap(
@@ -44,6 +50,12 @@ expect fun TransitMap(
     pins: List<MapPin>,
     onStopClick: (StopInfo) -> Unit,
     onVisibleBoxChanged: (MapBox) -> Unit,
+    trains: List<RailTrain> = emptyList(),
+    docks: List<BikeStation> = emptyList(),
+    onTrainClick: (RailTrain) -> Unit = {},
+    onDockClick: (BikeStation) -> Unit = {},
+    onLongPress: (LatLon) -> Unit = {},
+    startBox: MapBox? = null,
 )
 
 /** A still picture of a route on the map, fitted to its line. It ignores touches, so the page scrolls past it. */

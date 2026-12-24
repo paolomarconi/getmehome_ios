@@ -1,10 +1,5 @@
 package ie.getmehome.ui
 
-import androidx.compose.foundation.layout.height
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material3.Button
-import ie.getmehome.Tab
-
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -17,11 +12,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -46,19 +44,24 @@ import androidx.compose.ui.unit.dp
 import ie.getmehome.AppState
 import ie.getmehome.Navigator
 import ie.getmehome.Screen
+import ie.getmehome.Tab
 import ie.getmehome.data.FavouriteRoutes
 import ie.getmehome.data.LatLon
 import ie.getmehome.data.RouteInfo
+import ie.getmehome.data.SavedJourney
 import ie.getmehome.data.StopInfo
 import org.jetbrains.compose.resources.painterResource
 
-/** Favourite stops and routes and saved places in the active city, over the city's artwork. */
+/** Saved destinations, journeys, stops and routes in the active city, over the city's artwork. */
 @Composable
 fun SavedTab(nav: Navigator) {
     val city by AppState.prefs.activeCity.collectAsState()
     val favIds by AppState.prefs.favStops.collectAsState()
     val favRoutes by AppState.prefs.favRoutes.collectAsState()
     val places by AppState.prefs.places.collectAsState()
+    val journeys by AppState.prefs.journeys.collectAsState()
+    var adding by remember { mutableStateOf(false) }
+    if (adding) AddDestinationDialog(onDismiss = { adding = false })
     val version by AppState.repo.version.collectAsState()
     var stops by remember(favIds, city) { mutableStateOf<List<StopInfo>>(emptyList()) }
     LaunchedEffect(favIds, city, version) { stops = favIds.mapNotNull { AppState.repo.stop(it) } }
@@ -98,7 +101,6 @@ fun SavedTab(nav: Navigator) {
                 item { SectionTitle("Destinations") }
                 item {
                     SectionCard {
-                        if (places.isEmpty()) Hint("Plan a journey to somewhere and tap the star to save it here.")
                         places.forEachIndexed { i, p ->
                             key(p.id) {
                                 if (i > 0) HorizontalDivider()
@@ -108,14 +110,32 @@ fun SavedTab(nav: Navigator) {
                                 ) {
                                     Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
                                         Text(p.name, style = MaterialTheme.typography.bodyLarge)
-                                        Text(p.address, style = MaterialTheme.typography.bodySmall, maxLines = 1,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        if (p.address.isNotBlank()) {
+                                            Text(p.address, style = MaterialTheme.typography.bodySmall, maxLines = 1,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
                                     }
                                     IconButton(onClick = { AppState.prefs.removePlace(p.id) }) {
                                         Icon(Icons.Filled.Delete, contentDescription = "Remove ${p.name}")
                                     }
                                 }
                             }
+                        }
+                        if (places.isNotEmpty()) HorizontalDivider()
+                        AddRow("Add a destination") { adding = true }
+                    }
+                }
+                if (city.hasJourneyPlanner) {
+                    item { SectionTitle("Journeys") }
+                    item {
+                        SectionCard {
+                            journeys.forEach { j ->
+                                key(j.id) {
+                                    JourneyRow(j, nav)
+                                    HorizontalDivider()
+                                }
+                            }
+                            AddRow("Plan a journey") { nav.open(Screen.EditJourney(SavedJourney())) }
                         }
                     }
                 }

@@ -51,7 +51,10 @@ kotlin {
 
     sourceSets {
         commonMain { kotlin.srcDir(writeStadiaKey) }
-        commonTest.dependencies { implementation(kotlin("test")) }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.multiplatform.settings.test)
+        }
         commonMain.dependencies {
             implementation(compose.runtime)
             implementation(compose.foundation)
