@@ -115,6 +115,9 @@ data class WalkStep(val text: String, val distanceM: Int, val maneuver: String)
 /** A place found by the phone's map search (an address, a shop, a landmark). */
 data class Place(val label: String, val lat: Double, val lon: Double)
 
+/** One way a route runs: its line on the map. */
+data class RouteLine(val direction: Int, val points: List<LatLon>)
+
 /** The visible part of the map, for loading the stops in view. [centre] is the point in the very middle of the view. */
 data class MapBox(
     val south: Double,
@@ -126,6 +129,13 @@ data class MapBox(
     val latSpan: Double get() = north - south
 
     fun contains(lat: Double, lon: Double): Boolean = lat in south..north && lon in west..east
+
+    companion object {
+        /** The smallest box around [points], or null if there are none. */
+        fun around(points: List<LatLon>): MapBox? =
+            if (points.isEmpty()) null
+            else MapBox(points.minOf { it.lat }, points.minOf { it.lon }, points.maxOf { it.lat }, points.maxOf { it.lon })
+    }
 }
 
 /** A live Irish Rail train (DART, commuter or Intercity), from Irish Rail's realtime service. */

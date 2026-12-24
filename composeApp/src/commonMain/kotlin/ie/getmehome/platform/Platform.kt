@@ -2,6 +2,7 @@ package ie.getmehome.platform
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import ie.getmehome.data.BikeStation
 import ie.getmehome.data.LatLon
 import ie.getmehome.data.MapBox
@@ -9,6 +10,7 @@ import ie.getmehome.data.Place
 import ie.getmehome.data.RailTrain
 import ie.getmehome.data.StopInfo
 import ie.getmehome.data.VehicleInfo
+import ie.getmehome.ui.VehicleLook
 
 /** What each platform provides itself: iPhone (Core Location, MapKit, Safari) or the desktop test window. */
 
@@ -33,9 +35,15 @@ expect fun openUrl(url: String)
 /** A pin to show on the map, besides stops and vehicles (e.g. the destination). */
 data class MapPin(val lat: Double, val lon: Double, val title: String)
 
+/** A line to draw on the map, under everything else. */
+data class MapLine(val points: List<LatLon>, val color: Color)
+
+/** Asks the map to show all of [box]. Each new one moves the map once, even to the same place. */
+class MapFit(val box: MapBox)
+
 /**
  * The map: Apple Maps on iPhone. Shows [stops], Irish Rail [trains] and bike share [docks] (tap one to choose it),
- * live [vehicles], and the user's position. Holding a finger on the map reports the spot to [onLongPress].
+ * live [vehicles] drawn as [vehicleLook] says, a route's [lines], and the user's position. Holding a finger on the map reports the spot to [onLongPress].
  * [onVisibleBoxChanged] reports the visible area after the user moves the map, so the stops in view can load.
  * When [centreKey] changes the map moves to [centre]. It opens on [startBox] if there is one, otherwise on [centre].
  */
@@ -46,7 +54,7 @@ expect fun TransitMap(
     centreKey: Int,
     stops: List<StopInfo>,
     vehicles: List<VehicleInfo>,
-    vehicleLabel: String,
+    vehicleLook: VehicleLook?,
     pins: List<MapPin>,
     onStopClick: (StopInfo) -> Unit,
     onVisibleBoxChanged: (MapBox) -> Unit,
@@ -56,6 +64,9 @@ expect fun TransitMap(
     onDockClick: (BikeStation) -> Unit = {},
     onLongPress: (LatLon) -> Unit = {},
     startBox: MapBox? = null,
+    onVehicleClick: (VehicleInfo) -> Unit = {},
+    lines: List<MapLine> = emptyList(),
+    fit: MapFit? = null,
 )
 
 /** A still picture of a route on the map, fitted to its line. It ignores touches, so the page scrolls past it. */

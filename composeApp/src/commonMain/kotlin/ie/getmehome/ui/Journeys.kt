@@ -434,7 +434,7 @@ private fun MapPointPicker(title: String, initial: JourneyPoint?, nav: Navigator
                 centreKey = 0,
                 stops = emptyList(),
                 vehicles = emptyList(),
-                vehicleLabel = "",
+                vehicleLook = null,
                 pins = emptyList(),
                 onStopClick = {},
                 onVisibleBoxChanged = { centre = it.centre },
