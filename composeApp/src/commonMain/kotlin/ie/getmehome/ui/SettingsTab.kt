@@ -56,10 +56,11 @@ fun SettingsTab() {
             CityCard()
             FaresCard(city, fare)
             FeedbackCard(city)
-            InfoCard("About") {
+            ExpandingCard("About") {
                 Text("Get Me Home! ${AppConfig.VERSION} for iPhone", style = MaterialTheme.typography.bodyMedium)
                 Text(city.dataCredit, style = MaterialTheme.typography.bodySmall)
                 city.dataLink?.let { (label, url) -> TextButton(onClick = { openUrl(url) }) { Text(label) } }
+                Text("Walking directions: © OpenStreetMap contributors.", style = MaterialTheme.typography.bodySmall)
                 if (AppState.stadia.isAvailable) {
                     Text("Cycling routes and walks with preferences: © Stadia Maps and its data sources " +
                         "(stadiamaps.com/attribution).", style = MaterialTheme.typography.bodySmall)
@@ -72,6 +73,8 @@ fun SettingsTab() {
                             "with preferences or a walk in London when you open one." else "",
                     style = MaterialTheme.typography.bodySmall,
                 )
+                Text("Get Me Home! is independent and not affiliated with any of these organisations.",
+                    style = MaterialTheme.typography.bodySmall)
                 Row {
                     TextButton(onClick = { openUrl(AppConfig.PRIVACY_URL) }) { Text("Privacy policy") }
                     TextButton(onClick = { openUrl(AppConfig.WEBSITE_URL) }) { Text("Website") }
