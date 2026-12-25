@@ -59,6 +59,7 @@ fun SettingsTab() {
             InfoCard("About") {
                 Text("Get Me Home! ${AppConfig.VERSION} for iPhone", style = MaterialTheme.typography.bodyMedium)
                 Text(city.dataCredit, style = MaterialTheme.typography.bodySmall)
+                city.dataLink?.let { (label, url) -> TextButton(onClick = { openUrl(url) }) { Text(label) } }
                 if (AppState.stadia.isAvailable) {
                     Text("Cycling routes and walks with preferences: © Stadia Maps and its data sources " +
                         "(stadiamaps.com/attribution).", style = MaterialTheme.typography.bodySmall)
