@@ -15,6 +15,9 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.hypot
 
+private const val NTA_AS_IS = "The National Transport Authority provides its data \"as is\" and isn't responsible for any errors or inaccuracies."
+private val NTA_LINK = "National Transport Authority" to "https://www.nationaltransport.ie/"
+
 /**
  * Cities the app covers. Dublin, Cork, Limerick, Galway and Waterford have full timetables and journey planning
  * (all from the national TFI feed); Belfast has timetables and planning from Translink (no live bus positions yet);
@@ -33,6 +36,7 @@ enum class City(
     val hasTimetables: Boolean,
     val hasJourneyPlanner: Boolean,
     val bikeScheme: String,
+    /** Shown in Settings. The wording TfL and the National Transport Authority ask for is part of their licences. */
     val dataCredit: String,
     /** Landmark illustration shown faintly behind the Saved page (the app's own artwork). */
     val backdrop: DrawableResource,
@@ -53,15 +57,17 @@ enum class City(
     val fareNote: String? = null,
     /** False where journey plans always show adult fares, whatever fare type is chosen (London). */
     val hasFareCategories: Boolean = true,
+    /** A link the data licence asks for: its label and address, or null. */
+    val dataLink: Pair<String, String>? = null,
 ) {
     DUBLIN(
         "dublin", "Dublin", 53.3498, -6.2603, listOf("v1"),
         listOf(TransitMode.BUS, TransitMode.LUAS, TransitMode.RAIL),
         hasTimetables = true, hasJourneyPlanner = true, bikeScheme = "dublinbikes",
         dataCredit = "Timetables and live data: National Transport Authority / Transport for Ireland, CC BY 4.0. " +
-            "Live train positions: Irish Rail. Bikes: dublinbikes (Dublin City Council / JCDecaux), CC BY 4.0.",
+            "Live train positions: Irish Rail. Bikes: dublinbikes (Dublin City Council / JCDecaux), CC BY 4.0. " + NTA_AS_IS,
         backdrop = Res.drawable.city_dublin, landmark = "O'Connell Street: the O'Connell Monument, the Spire and the GPO",
-        photoCredit = "",
+        photoCredit = "", dataLink = NTA_LINK,
         routeHint = "Route, e.g. 65B, Green, DART",
     ),
     CORK(
@@ -70,9 +76,9 @@ enum class City(
         hasTimetables = true, hasJourneyPlanner = true, bikeScheme = "TFI Bikes",
         dataCredit = "Timetables and live data: National Transport Authority / Transport for Ireland, CC BY 4.0 " +
             "(Bus Éireann city and suburban buses, Irish Rail commuter and Intercity trains). " +
-            "Live train positions: Irish Rail. Bikes: TFI Bikes.",
+            "Live train positions: Irish Rail. Bikes: TFI Bikes. " + NTA_AS_IS,
         backdrop = Res.drawable.city_cork, landmark = "the River Lee, Shandon and St Fin Barre's",
-        photoCredit = "",
+        photoCredit = "", dataLink = NTA_LINK,
         routeHint = "Route, e.g. 208, 220, Cobh", routeExample = "208",
     ),
     LIMERICK(
@@ -80,9 +86,9 @@ enum class City(
         listOf(TransitMode.BUS, TransitMode.RAIL),
         hasTimetables = true, hasJourneyPlanner = true, bikeScheme = "TFI Bikes",
         dataCredit = "Timetables and live data: National Transport Authority / Transport for Ireland, CC BY 4.0 " +
-            "(Bus Éireann city and suburban buses, Irish Rail trains). Live train positions: Irish Rail. Bikes: TFI Bikes.",
+            "(Bus Éireann city and suburban buses, Irish Rail trains). Live train positions: Irish Rail. Bikes: TFI Bikes. " + NTA_AS_IS,
         backdrop = Res.drawable.city_limerick, landmark = "King John's Castle and the Shannon",
-        photoCredit = "",
+        photoCredit = "", dataLink = NTA_LINK,
         routeHint = "Route, e.g. 301, 304", routeExample = "301", hasTfi90 = false,
     ),
     GALWAY(
@@ -90,9 +96,9 @@ enum class City(
         listOf(TransitMode.BUS, TransitMode.RAIL),
         hasTimetables = true, hasJourneyPlanner = true, bikeScheme = "TFI Bikes",
         dataCredit = "Timetables and live data: National Transport Authority / Transport for Ireland, CC BY 4.0 " +
-            "(city and suburban buses, Irish Rail trains). Live train positions: Irish Rail. Bikes: TFI Bikes.",
+            "(city and suburban buses, Irish Rail trains). Live train positions: Irish Rail. Bikes: TFI Bikes. " + NTA_AS_IS,
         backdrop = Res.drawable.city_galway, landmark = "the Long Walk and the Spanish Arch",
-        photoCredit = "",
+        photoCredit = "", dataLink = NTA_LINK,
         routeHint = "Route, e.g. 401, 404", routeExample = "401", hasTfi90 = false,
     ),
     WATERFORD(
@@ -100,9 +106,9 @@ enum class City(
         listOf(TransitMode.BUS, TransitMode.RAIL),
         hasTimetables = true, hasJourneyPlanner = true, bikeScheme = "TFI Bikes",
         dataCredit = "Timetables and live data: National Transport Authority / Transport for Ireland, CC BY 4.0 " +
-            "(city and suburban buses, Irish Rail trains). Live train positions: Irish Rail. Bikes: TFI Bikes.",
+            "(city and suburban buses, Irish Rail trains). Live train positions: Irish Rail. Bikes: TFI Bikes. " + NTA_AS_IS,
         backdrop = Res.drawable.city_waterford, landmark = "Reginald's Tower and the Quay",
-        photoCredit = "",
+        photoCredit = "", dataLink = NTA_LINK,
         routeHint = "Route, e.g. 601, 602", routeExample = "601", hasTfi90 = false,
     ),
     BELFAST(
@@ -150,7 +156,8 @@ enum class City(
         "london", "London", 51.5072, -0.1276, listOf("v1", "london"),
         listOf(TransitMode.BUS, TransitMode.TUBE, TransitMode.RAIL),
         hasTimetables = false, hasJourneyPlanner = true, bikeScheme = "Santander Cycles",
-        dataCredit = "Data and journey plans provided by Transport for London. Bus positions: Bus Open Data Service " +
+        dataCredit = "Powered by TfL Open Data. Contains OS data © Crown copyright and database rights 2016. " +
+            "Geomni UK Map data © and database rights 2019. Journey plans by Transport for London. Bus positions: Bus Open Data Service " +
             "(contains public sector information licensed under the Open Government Licence v3.0). " +
             "Underground and Overground train positions are estimates.",
         backdrop = Res.drawable.city_london, landmark = "the Houses of Parliament",

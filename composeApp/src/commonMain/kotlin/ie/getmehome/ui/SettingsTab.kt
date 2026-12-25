@@ -56,21 +56,25 @@ fun SettingsTab() {
             CityCard()
             FaresCard(city, fare)
             FeedbackCard(city)
-            InfoCard("About") {
+            ExpandingCard("About") {
                 Text("Get Me Home! ${AppConfig.VERSION} for iPhone", style = MaterialTheme.typography.bodyMedium)
                 Text(city.dataCredit, style = MaterialTheme.typography.bodySmall)
+                city.dataLink?.let { (label, url) -> TextButton(onClick = { openUrl(url) }) { Text(label) } }
+                Text("Walking directions: © OpenStreetMap contributors.", style = MaterialTheme.typography.bodySmall)
                 if (AppState.stadia.isAvailable) {
                     Text("Cycling routes and walks with preferences: © Stadia Maps and its data sources " +
                         "(stadiamaps.com/attribution).", style = MaterialTheme.typography.bodySmall)
                 }
                 Text(
                     "No account, no ads. To find stops and plan journeys, the Get Me Home! server receives the map " +
-                        "area you're looking at and the start and end of each journey you plan - nothing else about you. " +
+                        "area you're looking at, the stops and routes you search for, and the start and end of each journey you plan. " +
                         "London journeys are passed to Transport for London to plan." +
                         if (AppState.stadia.isAvailable) " Stadia Maps receives the start and end of a cycling route, a walk " +
                             "with preferences or a walk in London when you open one." else "",
                     style = MaterialTheme.typography.bodySmall,
                 )
+                Text("Get Me Home! is independent and not affiliated with any of these organisations.",
+                    style = MaterialTheme.typography.bodySmall)
                 Row {
                     TextButton(onClick = { openUrl(AppConfig.PRIVACY_URL) }) { Text("Privacy policy") }
                     TextButton(onClick = { openUrl(AppConfig.WEBSITE_URL) }) { Text("Website") }
