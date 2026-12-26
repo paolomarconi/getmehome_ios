@@ -13,6 +13,10 @@ data class RouteInfo(
     val color: Long?,
     val textColor: Long?,
     val type: Int = 3,
+    /** Other operators the timetable lists this same route under (England). */
+    val alsoAgencies: List<String> = emptyList(),
+    /** A different route has the same number and operator, as with Birmingham's and Wolverhampton's 1. */
+    val sharesNumber: Boolean = false,
 ) {
     val mode: TransitMode get() = TransitMode.of(type)
 }
@@ -98,6 +102,8 @@ sealed interface LegView {
         val stops: Int,
         /** False for a line the app can plan with but has no route or stop pages for (e.g. London's DLR). */
         val hasPages: Boolean = true,
+        /** Announcements that came with the plan itself (London, from TfL's journey planner). */
+        val announcements: List<Announcement> = emptyList(),
     ) : LegView
 }
 

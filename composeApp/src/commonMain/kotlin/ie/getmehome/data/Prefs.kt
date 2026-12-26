@@ -104,6 +104,15 @@ class Prefs(private val s: Settings = Settings()) {
         writeList(key(KEY_FAV_ROUTES, _activeCity.value), now)
     }
 
+    /** Keeps favourites pointing at the right routes when a new timetable joins or splits them. */
+    fun upgradeFavRoutes(city: City, routes: Collection<RouteInfo>) {
+        if (city != _activeCity.value) return
+        val upgraded = FavouriteRoutes.upgrade(_favRoutes.value, routes)
+        if (upgraded == _favRoutes.value) return
+        _favRoutes.value = upgraded
+        writeList(key(KEY_FAV_ROUTES, city), upgraded)
+    }
+
     private fun readList(k: String): List<String> =
         runCatching { Json.parseToJsonElement(s.getString(k, "[]")).jsonArray.strings() }.getOrDefault(emptyList())
 

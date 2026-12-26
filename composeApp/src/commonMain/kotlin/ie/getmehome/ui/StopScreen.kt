@@ -81,6 +81,7 @@ fun StopScreen(stopId: String, nav: Navigator) {
 
     Column(Modifier.fillMaxSize()) {
         TitleBar(stop?.name ?: "Stop", onBack = nav::back) {
+            StopAnnouncementIcon(stopId)
             IconButton(onClick = { refresh++ }) { Icon(Icons.Filled.Refresh, contentDescription = "Refresh") }
             IconButton(onClick = { AppState.prefs.toggleFavStop(stopId) }) {
                 Icon(
@@ -94,9 +95,12 @@ fun StopScreen(stopId: String, nav: Navigator) {
             Text("Stop $it", Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (routes.isNotEmpty()) {
-            FlowRow(Modifier.padding(12.dp)) {
+            FlowRow(Modifier.padding(12.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 routes.forEach { r ->
-                    RouteBadge(r.shortName, r, Modifier.padding(4.dp).clickable { nav.open(Screen.Route(r.gtfsId)) })
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RouteBadge(r.shortName, r, Modifier.padding(4.dp).clickable { nav.open(Screen.Route(r.gtfsId)) })
+                        RouteAnnouncementIcon(r.gtfsId, size = 36.dp)
+                    }
                 }
             }
         }

@@ -14,6 +14,7 @@ object AppState {
     val stadia = Stadia()
 
     init {
+        repo.onRoutesLoaded = prefs::upgradeFavRoutes
         repo.setCity(prefs.activeCity.value)
     }
 

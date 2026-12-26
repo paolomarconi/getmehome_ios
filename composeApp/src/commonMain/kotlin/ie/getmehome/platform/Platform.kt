@@ -29,6 +29,9 @@ expect suspend fun searchPlaces(query: String, near: LatLon): List<Place>
 /** The street address at a point, e.g. "12 Pearse Street, Dublin", or null if none could be found. */
 expect suspend fun describePlace(at: LatLon): String?
 
+/** Whether the phone is set to avoid animations (Settings > Accessibility > Motion). */
+expect fun reduceMotion(): Boolean
+
 /** Opens a web page in the browser. */
 expect fun openUrl(url: String)
 

@@ -41,7 +41,24 @@ class TransitRepository(private val api: ApiClient = ApiClient()) {
         routeCache = null
         stopCache.clear()
         _error.value = null
+        _announcements.value = Announcements.NONE
         retry()
+    }
+
+    private val _announcements = MutableStateFlow(Announcements.NONE)
+    /** Service announcements for the active city, kept fresh by [loadAnnouncements]. */
+    val announcements: StateFlow<Announcements> = _announcements.asStateFlow()
+
+    /** An extra, so a failure is silent: the last answer stays, and each announcement still ends when it's over. */
+    suspend fun loadAnnouncements() {
+        val forCity = city
+        try {
+            val latest = Announcements.parse(api.get(path("announcements")))
+            if (forCity == city) _announcements.value = latest
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
     }
 
     /** Endpoint path for the active city, e.g. v1/routes (Dublin) or v1/london/routes. */
@@ -60,6 +77,9 @@ class TransitRepository(private val api: ApiClient = ApiClient()) {
     private var routeCache: Pair<Long, Map<String, RouteInfo>>? = null
     private var routeCacheCity: City? = null
 
+    /** Called with a city's full route list each time it is downloaded. */
+    var onRoutesLoaded: ((City, Collection<RouteInfo>) -> Unit)? = null
+
     @OptIn(ExperimentalTime::class)
     private fun nowMs(): Long = Clock.System.now().toEpochMilliseconds()
 
@@ -70,7 +90,10 @@ class TransitRepository(private val api: ApiClient = ApiClient()) {
             api.get(path("routes"), mapOf("all" to "true")).arr("routes").objects().map { it.toRoute() }
                 .associateBy { it.gtfsId }
         }
-        if (map.isNotEmpty() && forCity == city) { routeCache = nowMs() to map; routeCacheCity = forCity }
+        if (map.isNotEmpty() && forCity == city) {
+            routeCache = nowMs() to map; routeCacheCity = forCity
+            onRoutesLoaded?.invoke(forCity, map.values)
+        }
         return map
     }
 
@@ -317,6 +340,7 @@ class TransitRepository(private val api: ApiClient = ApiClient()) {
                         arrEpoch = l.long("arr"),
                         stops = l.int("stops", 1),
                         hasPages = l.bool("hasPages", true),
+                        announcements = l.arr("announcements").objects().map(Announcements::announcement),
                     )
                 }
             },
@@ -335,6 +359,8 @@ class TransitRepository(private val api: ApiClient = ApiClient()) {
             color = parseColor(strOrNull("color")),
             textColor = parseColor(strOrNull("textColor")),
             type = int("type", 3),
+            alsoAgencies = arr("alsoAgencies").strings(),
+            sharesNumber = bool("sharesNumber"),
         )
 
         fun JsonObject.toStop() = StopInfo(

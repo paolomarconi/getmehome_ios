@@ -53,6 +53,7 @@ fun RouteScreen(routeId: String, nav: Navigator) {
 
     Column(Modifier.fillMaxSize()) {
         TitleBar(r?.let { "${city.modeLabel(it.mode)} ${it.shortName}" } ?: "Route", onBack = nav::back) {
+            RouteAnnouncementIcon(routeId)
             if (r != null) {
                 val saved = FavouriteRoutes.key(r) in favourites
                 IconButton(onClick = { AppState.prefs.toggleFavRoute(r) }) {

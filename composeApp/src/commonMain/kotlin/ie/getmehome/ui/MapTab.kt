@@ -247,6 +247,7 @@ fun MapTab(nav: Navigator) {
                     label = { Text(if (route == null) "Choose a route" else "Change route") },
                 )
                 if (route != null) {
+                    RouteAnnouncementIcon(route.gtfsId, size = 40.dp, onMap = true)
                     ElevatedAssistChip(
                         onClick = { nav.chooseMapRoute(null); found = null },
                         label = { Text(if (trainRoute) "Hide trains" else "Hide buses") },
@@ -313,6 +314,7 @@ fun MapTab(nav: Navigator) {
                         Text(c.stop.name, style = MaterialTheme.typography.titleSmall)
                         if (c.stop.code.isNotEmpty()) Text("Stop ${c.stop.code}", style = MaterialTheme.typography.bodySmall)
                     }
+                    StopAnnouncementIcon(c.stop.gtfsId, size = 40.dp)
                     TextButton(onClick = { nav.open(Screen.Stop(c.stop.gtfsId)) }) { Text("Departures") }
                     IconButton(onClick = close) { Icon(Icons.Filled.Close, contentDescription = "Close") }
                 }
