@@ -22,6 +22,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
@@ -49,6 +50,7 @@ import ie.getmehome.ui.SearchTab
 import ie.getmehome.ui.ServerErrorBanner
 import ie.getmehome.ui.SettingsTab
 import ie.getmehome.ui.StopScreen
+import kotlinx.coroutines.delay
 
 enum class Tab(val label: String, val icon: ImageVector) {
     SAVED("Saved", Icons.Filled.Star),
@@ -109,6 +111,14 @@ class Navigator {
 fun App() {
     val nav = androidx.compose.runtime.remember { Navigator() }
     LaunchedEffect(Unit) { AppState.chooseCityAtLaunch() }
+    // Service announcements for the whole city, every five minutes while the app is open (and on a refresh or new city).
+    val version by AppState.repo.version.collectAsState()
+    LaunchedEffect(version) {
+        while (true) {
+            AppState.repo.loadAnnouncements()
+            delay(300_000)
+        }
+    }
     GetMeHomeTheme {
         Scaffold(
             bottomBar = {

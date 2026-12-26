@@ -146,9 +146,15 @@ fun SavedTab(nav: Navigator) {
                         stops.forEachIndexed { i, s ->
                             key(s.gtfsId) {
                                 if (i > 0) HorizontalDivider()
-                                Column(Modifier.fillMaxWidth().clickable { nav.open(Screen.Stop(s.gtfsId)) }.padding(16.dp, 12.dp)) {
-                                    Text(s.name, style = MaterialTheme.typography.bodyLarge)
-                                    if (s.code.isNotBlank()) Text("Stop ${s.code}", style = MaterialTheme.typography.bodySmall)
+                                Row(
+                                    Modifier.fillMaxWidth().clickable { nav.open(Screen.Stop(s.gtfsId)) }.padding(16.dp, 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(s.name, style = MaterialTheme.typography.bodyLarge)
+                                        if (s.code.isNotBlank()) Text("Stop ${s.code}", style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    StopAnnouncementIcon(s.gtfsId, size = 36.dp)
                                 }
                             }
                         }
@@ -202,6 +208,7 @@ private fun FavouriteRouteRow(saved: String, routes: Map<String, RouteInfo>, onO
             Text(FavouriteRoutes.operator(saved), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        if (route != null) RouteAnnouncementIcon(route.gtfsId, size = 36.dp)
     }
 }
 

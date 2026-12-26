@@ -26,6 +26,7 @@ import platform.MapKit.MKCoordinateRegionMakeWithDistance
 import platform.MapKit.MKLocalSearch
 import platform.MapKit.MKLocalSearchRequest
 import platform.MapKit.MKMapItem
+import platform.UIKit.UIAccessibilityIsReduceMotionEnabled
 import platform.UIKit.UIApplication
 import platform.UIKit.UIDevice
 import platform.darwin.NSObject
@@ -129,6 +130,8 @@ actual suspend fun describePlace(at: LatLon): String? = withTimeoutOrNull(10_000
         }
     }
 }
+
+actual fun reduceMotion(): Boolean = UIAccessibilityIsReduceMotionEnabled()
 
 actual fun openUrl(url: String) {
     val u = NSURL.URLWithString(url) ?: return

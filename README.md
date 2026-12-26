@@ -17,6 +17,9 @@ install it on an iPhone from the TestFlight app.
 | Saved | Destinations, planned journeys, favourite stops and routes, over the city artwork |
 | Settings | City dropdown (or nearest city), fare type, the city's fares, send feedback, privacy policy |
 
+A flashing orange loudhailer marks any route, stop or planned journey with a service announcement; tap it for the details.
+The announcements come from the server (`/v1/.../announcements`), and there are none for Belfast.
+
 Not in version 1 (Android only for now): tip jar, usage stats and crash logs.
 
 ## Folders

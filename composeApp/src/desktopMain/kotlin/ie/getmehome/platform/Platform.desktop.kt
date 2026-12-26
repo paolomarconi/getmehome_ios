@@ -51,6 +51,8 @@ actual suspend fun searchPlaces(query: String, near: LatLon): List<Place> = empt
 /** Addresses come from Apple on the iPhone. */
 actual suspend fun describePlace(at: LatLon): String? = null
 
+actual fun reduceMotion(): Boolean = false
+
 actual fun openUrl(url: String) {
     runCatching { Desktop.getDesktop().browse(URI(url)) }
 }

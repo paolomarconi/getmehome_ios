@@ -85,6 +85,27 @@ class AndroidParityTest {
         assertEquals("Go-Ahead Ireland", FavouriteRoutes.operator(FavouriteRoutes.key(goAhead)))
     }
 
+    private val birmingham1 = RouteInfo("a", "1", "Acocks Green – City", "West Midlands Bus", null, null,
+        alsoAgencies = listOf("National Express"), sharesNumber = true)
+    private val wolverhampton1 = RouteInfo("b", "1", "Dudley – Wolverhampton", "West Midlands Bus", null, null, sharesNumber = true)
+    private val both = listOf(birmingham1, wolverhampton1)
+
+    @Test fun differentRoutesWithOneNumberAndOperatorAreTwoFavourites() {
+        val saved = FavouriteRoutes.key(birmingham1)
+        assertNotEquals(saved, FavouriteRoutes.key(wolverhampton1))
+        assertEquals("1", FavouriteRoutes.number(saved))
+        assertEquals("West Midlands Bus", FavouriteRoutes.operator(saved))
+        assertEquals(listOf(saved), FavouriteRoutes.upgrade(listOf(saved), both))
+    }
+
+    @Test fun favouritesFollowRoutesThatAreJoinedOrSplit() {
+        assertEquals(listOf(FavouriteRoutes.key(birmingham1)), FavouriteRoutes.upgrade(listOf("1\tNational Express"), both))
+        assertEquals(both.map(FavouriteRoutes::key), FavouriteRoutes.upgrade(listOf("1\tWest Midlands Bus"), both))
+        for (kept in listOf("1\tWest Midlands Bus\tSomewhere else", "999\tDublin Bus")) {
+            assertEquals(listOf(kept), FavouriteRoutes.upgrade(listOf(kept), both))
+        }
+    }
+
     @Test fun londonPlansJourneysWithAdultFares() {
         assertTrue(City.LONDON.hasJourneyPlanner)
         assertEquals("Adult pay as you go fares", City.LONDON.fareLabel(FareCategory.CHILD))

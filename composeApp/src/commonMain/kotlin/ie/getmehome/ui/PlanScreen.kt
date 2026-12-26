@@ -190,14 +190,17 @@ private fun JourneyCard(o: JourneyOption, destinationName: String, nav: Navigato
         else CardDefaults.cardColors(),
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (o.labels.isNotEmpty()) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            val announcements = journeyAnnouncements(o)
+            if (o.labels.isNotEmpty() || announcements.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     o.labels.forEach { label ->
                         Box(
                             Modifier.background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50))
                                 .padding(horizontal = 10.dp, vertical = 3.dp),
                         ) { Text(label, color = MaterialTheme.colorScheme.onPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
                     }
+                    Spacer(Modifier.weight(1f))
+                    AnnouncementIcon(announcements, size = 36.dp)
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
