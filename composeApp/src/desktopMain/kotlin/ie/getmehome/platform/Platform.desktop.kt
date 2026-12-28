@@ -25,6 +25,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import ie.getmehome.data.BackupStore
 import ie.getmehome.data.BikeStation
 import ie.getmehome.data.LatLon
 import ie.getmehome.data.MapBox
@@ -35,6 +36,7 @@ import ie.getmehome.data.VehicleInfo
 import ie.getmehome.ui.VehicleLook
 import ie.getmehome.ui.VehiclePictures
 import java.awt.Desktop
+import java.io.File
 import java.net.URI
 import kotlin.math.cos
 
@@ -55,6 +57,14 @@ actual fun reduceMotion(): Boolean = false
 
 actual fun openUrl(url: String) {
     runCatching { Desktop.getDesktop().browse(URI(url)) }
+}
+
+/** A file in the user's folder, standing in for iCloud. */
+actual fun backupStore(): BackupStore = object : BackupStore {
+    private val file = File(System.getProperty("user.home"), ".getmehome-backup.json")
+    override suspend fun read(): String? = file.takeIf { it.exists() }?.readText()
+    override suspend fun write(text: String) = file.writeText(text)
+    override suspend fun delete() { file.delete() }
 }
 
 /** A stand-in for Apple Maps: lists the stops, trains and docks around the city centre so the rest of the app can be tried. */
