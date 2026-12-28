@@ -32,6 +32,20 @@ data class TripAbout(val title: String? = null, val to: String? = null, val due:
         due?.let { json.put("due", it) }
     }
 
+    /** With what the user put in the panel before sharing. The due time stands only while both are as planned. */
+    fun with(title: String?, destination: String): TripAbout {
+        val to = destination.trim().ifEmpty { null }?.let { if (it.equals("home", ignoreCase = true)) "home" else it }
+        return TripAbout(title, to, due.takeIf { title == this.title && to == this.to })
+    }
+
+    /** The message the link goes out with, e.g. "I'm going home, taking the 46A. Follow me on a map until 16:39: https://…" */
+    fun invitation(link: String, until: String): String {
+        val going = to?.let { if (it == "home") "I'm going home" else "I'm going to $it" }
+        val taking = title?.let { if (going == null) "I'm taking $it" else "taking $it" }
+        val said = listOfNotNull(going, taking).joinToString(", ")
+        return (if (said.isEmpty()) "Follow my trip" else "$said. Follow me") + " on a map until $until: $link"
+    }
+
     companion object {
         /** From a planned journey, e.g. "the 46A to Dún Laoghaire, then the 7". */
         fun of(option: JourneyOption, destination: String): TripAbout {
@@ -46,10 +60,12 @@ data class TripAbout(val title: String? = null, val to: String? = null, val due:
         fun of(route: RouteInfo, headsign: String) =
             TripAbout(rideName(route) + if (headsign.isBlank()) "" else " to $headsign")
 
-        private fun rideName(r: RouteInfo): String = when (r.mode) {
+        /** "the 46A", "the Green tram". */
+        fun rideName(r: RouteInfo): String = when (r.mode) {
             TransitMode.TUBE -> "the ${r.shortName} line"
             TransitMode.LUAS -> "the ${r.shortName} tram"
-            else -> "the ${r.shortName}"
+            TransitMode.RAIL -> if (r.shortName.equals("rail", ignoreCase = true)) "the train" else "the ${r.shortName}"
+            TransitMode.BUS -> "the ${r.shortName}"
         }
     }
 }

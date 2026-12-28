@@ -1,7 +1,9 @@
 package ie.getmehome
 
 import ie.getmehome.data.LatLon
+import ie.getmehome.data.RouteInfo
 import ie.getmehome.data.SharedTrip
+import ie.getmehome.data.TransitRepository
 import ie.getmehome.data.TripAbout
 import ie.getmehome.data.dbl
 import ie.getmehome.data.str
@@ -53,5 +55,27 @@ class TripSharingTest {
         assertEquals(30, TripSharing.suggestedMinutes(null, 0))
         assertEquals(30, TripSharing.suggestedMinutes(20 * 60, 0))
         assertEquals(60, TripSharing.suggestedMinutes(40 * 60, 0))
+    }
+
+    @Test fun saysWhatWasPutInThePanel() {
+        val planned = TripAbout("the 46A to Dún Laoghaire", "home", 5000)
+        assertEquals(planned, planned.with("the 46A to Dún Laoghaire", " Home "))
+        assertEquals(TripAbout("the 7", "home"), planned.with("the 7", "home"))  // the due time was the 46A's
+        assertEquals(TripAbout(null, "Aoife's house"), planned.with(null, "Aoife's house"))
+        assertEquals(TripAbout(), TripAbout().with(null, " "))
+    }
+
+    @Test fun theMessageHasTheDestinationAndRoute() {
+        fun said(title: String?, to: String?) = TripAbout(title, to).invitation("LINK", "16:39")
+        assertEquals("I'm going home, taking the 46A. Follow me on a map until 16:39: LINK", said("the 46A", "home"))
+        assertEquals("I'm going to Work. Follow me on a map until 16:39: LINK", said(null, "Work"))
+        assertEquals("I'm taking the Green tram. Follow me on a map until 16:39: LINK", said("the Green tram", null))
+        assertEquals("Follow my trip on a map until 16:39: LINK", said(null, null))
+    }
+
+    @Test fun aBusyStreetDoesNotHideTheTram() {
+        fun route(name: String, type: Int, id: String = name) = RouteInfo(id, name, "", "", null, null, type)
+        val offered = TransitRepository.offered((1..14).map { route("$it", 3) } + route("1", 3, "other way") + route("Green", 0))
+        assertEquals((1..10).map { "$it" } + "Green", offered.map { it.shortName })
     }
 }
