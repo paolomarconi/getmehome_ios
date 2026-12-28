@@ -48,13 +48,16 @@ private object ICloud : BackupStore {
 
     override suspend fun read(): String? {
         checkSignedIn()
-        return fetch()?.encryptedValues?.objectForKey(FIELD) as? String
+        val record = fetch() ?: return null
+        // Any, because the text arrives as a Kotlin string although CloudKit declares its own type.
+        val content: Any? = record.encryptedValues.objectForKey(FIELD)
+        // A backup that can't be read isn't the same as none: saying "none" would let it be overwritten.
+        return content as? String ?: throw BackupProblem("Couldn't read the backup in your iCloud. Try again later.")
     }
 
     override suspend fun write(text: String) {
         checkSignedIn()
         val record = fetch() ?: CKRecord(recordType = RECORD_TYPE, recordID = id)
-        // The compiler warns because CloudKit itself adds the protocol to NSString, which only shows when it runs.
         val content = NSString.create(string = text) as CKRecordValueProtocol
         record.encryptedValues.setObject(content, forKey = FIELD)
         ask<Unit> { done -> database.saveRecord(record) { _, error -> done(Unit, error) } }
