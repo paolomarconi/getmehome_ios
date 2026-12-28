@@ -15,12 +15,16 @@ install it on an iPhone from the TestFlight app.
 | Search | Routes and stops by name or number |
 | Home | Opening it plans the way home; or plan to anywhere (Apple Maps place search), now or for a later time, in every city; walking directions, well lit or without steps if you prefer; the cycling route, on your bike or a hire bike |
 | Saved | Destinations, planned journeys, favourite stops and routes, over the city artwork |
-| Settings | City dropdown (or nearest city), fare type, the city's fares, send feedback, privacy policy |
+| Settings | City dropdown (or nearest city), fare type, the city's fares, send feedback, tips, privacy policy |
 
 A flashing orange loudhailer marks any route, stop or planned journey with a service announcement; tap it for the details.
 The announcements come from the server (`/v1/.../announcements`), and there are none for Belfast.
 
-Not in version 1 (Android only for now): tip jar, usage stats and crash logs.
+Not in version 1 (Android only for now): usage stats and crash logs.
+
+Settings has a tip card ("Buy me a coffee"), paid through Apple's in-app purchase. It needs three **consumable** products in App Store
+Connect with the ids `tip_small`, `tip_medium` and `tip_large`; their names and prices come from there. Until they exist the card says
+tips aren't available. The desktop test window shows example prices and charges nothing.
 
 ## Folders
 

@@ -3,6 +3,7 @@ package ie.getmehome
 import ie.getmehome.data.City
 import ie.getmehome.data.Prefs
 import ie.getmehome.data.Stadia
+import ie.getmehome.data.TipJar
 import ie.getmehome.data.TransitRepository
 import ie.getmehome.platform.currentLocation
 
@@ -12,6 +13,7 @@ object AppState {
     val repo = TransitRepository()
     /** Cycling routes and walks with preferences. */
     val stadia = Stadia()
+    val tipJar = TipJar()
 
     init {
         repo.onRoutesLoaded = prefs::upgradeFavRoutes

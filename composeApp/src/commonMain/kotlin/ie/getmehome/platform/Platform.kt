@@ -9,6 +9,7 @@ import ie.getmehome.data.MapBox
 import ie.getmehome.data.Place
 import ie.getmehome.data.RailTrain
 import ie.getmehome.data.StopInfo
+import ie.getmehome.data.TipJar
 import ie.getmehome.data.VehicleInfo
 import ie.getmehome.ui.VehicleLook
 
@@ -75,3 +76,12 @@ expect fun TransitMap(
 /** A still picture of a route on the map, fitted to its line. It ignores touches, so the page scrolls past it. */
 @Composable
 expect fun RouteMap(line: List<LatLon>, modifier: Modifier)
+
+/** The shop that sells the tips (the App Store on iPhone). It reports back to the [TipJar] it was made with. */
+expect class TipStore(jar: TipJar) {
+    /** Looks up the products' names and prices. */
+    fun load(productIds: List<String>)
+
+    /** Opens the payment sheet for a product that [load] found. */
+    fun buy(productId: String)
+}
