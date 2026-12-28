@@ -115,6 +115,16 @@ workflows:
           [ -d "$APP/compose-resources" ] || { echo "The app has no compose-resources (city artwork)"; missing=1; }
           exit $missing
 
+      # The archive isn't signed, so it doesn't say which Apple services the app uses, and the upload would leave
+      # iCloud out. This puts them in; the upload then signs over it, and fails if the App ID lacks the iCloud capability.
+      - name: Add the iCloud permission
+        script: |
+          #!/bin/bash
+          set -eo pipefail
+          APP="$WORK/GetMeHome.xcarchive/Products/Applications/GetMeHome.app"
+          codesign --force --sign - --entitlements iosApp/iosApp/iosApp.entitlements "$APP"
+          codesign -d --entitlements - --xml "$APP" 2>/dev/null | grep -q iCloud.ie.getmehome.app
+
       - name: Sign and upload to TestFlight
         script: |
           #!/bin/bash

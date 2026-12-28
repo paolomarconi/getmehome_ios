@@ -54,6 +54,7 @@ fun SettingsTab() {
         Text("Settings", style = MaterialTheme.typography.headlineSmall)
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             CityCard()
+            BackupCard()
             FaresCard(city, fare)
             FeedbackCard(city)
             ExpandingCard("About") {

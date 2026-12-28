@@ -15,7 +15,7 @@ install it on an iPhone from the TestFlight app.
 | Search | Routes and stops by name or number |
 | Home | Opening it plans the way home; or plan to anywhere (Apple Maps place search), now or for a later time, in every city; walking directions, well lit or without steps if you prefer; the cycling route, on your bike or a hire bike |
 | Saved | Destinations, planned journeys, favourite stops and routes, over the city artwork |
-| Settings | City dropdown (or nearest city), fare type, the city's fares, send feedback, privacy policy |
+| Settings | City dropdown (or nearest city), backup to iCloud, fare type, the city's fares, send feedback, privacy policy |
 
 A flashing orange loudhailer marks any route, stop or planned journey with a service announcement; tap it for the details.
 The announcements come from the server (`/v1/.../announcements`), and there are none for Belfast.
@@ -96,6 +96,19 @@ A phone-sized window opens with the real screens and live data. The map is a lis
    `local\stadia.properties`). It turns on cycling routes, walking preferences and walking directions in London.
    Without it the app leaves them out. The key ends up inside the app, so watch its usage in the Stadia dashboard.
    For the desktop test window, copy that file to `local\stadia.properties` here.
+
+### Backup to iCloud
+
+Settings > **Backup to iCloud** keeps a copy of home, destinations, journeys and favourites in the user's private iCloud
+database (CloudKit), which nobody else can read. Do this once, **before** building a version that has it. Without steps
+1 and 2 the upload fails; without step 3 the app says iCloud didn't accept the backup.
+
+1. developer.apple.com/account > **Identifiers** > **+** > **iCloud Containers**: description `Get Me Home`, identifier
+   `iCloud.ie.getmehome.app`.
+2. **Identifiers** > App IDs > **ie.getmehome.app** > tick **iCloud**, choose *Include CloudKit support*, **Configure**,
+   tick that container, and save.
+3. icloud.developer.apple.com > **CloudKit Database** > that container > **Development** > **Schema** > **Record Types** >
+   **+**: name `Backup`, with one field `content` of type **Encrypted String**. Then **Deploy Schema Changes** to Production.
 
 ## 7. Send a build to TestFlight
 

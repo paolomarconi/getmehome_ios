@@ -3,6 +3,7 @@ package ie.getmehome.platform
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import ie.getmehome.data.BackupStore
 import ie.getmehome.data.BikeStation
 import ie.getmehome.data.LatLon
 import ie.getmehome.data.MapBox
@@ -34,6 +35,9 @@ expect fun reduceMotion(): Boolean
 
 /** Opens a web page in the browser. */
 expect fun openUrl(url: String)
+
+/** Where backups go: the user's iCloud on iPhone. */
+expect fun backupStore(): BackupStore
 
 /** A pin to show on the map, besides stops and vehicles (e.g. the destination). */
 data class MapPin(val lat: Double, val lon: Double, val title: String)

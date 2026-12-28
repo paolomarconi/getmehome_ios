@@ -14,7 +14,19 @@ import kotlinx.serialization.json.put
 data class HomePlace(val lat: Double, val lon: Double, val label: String)
 
 /** A saved destination ("Work", "Gran's"), per city. */
-data class SavedPlace(val id: String, val name: String, val lat: Double, val lon: Double, val address: String)
+data class SavedPlace(val id: String, val name: String, val lat: Double, val lon: Double, val address: String) {
+    companion object {
+        fun listToJson(list: List<SavedPlace>): JsonArray = JsonArray(list.map { p ->
+            buildJsonObject {
+                put("id", p.id); put("name", p.name); put("lat", p.lat); put("lon", p.lon); put("address", p.address)
+            }
+        })
+
+        fun listFromJson(items: JsonArray): List<SavedPlace> = items.objects().map {
+            SavedPlace(it.str("id"), it.str("name"), it.dbl("lat"), it.dbl("lon"), it.str("address"))
+        }
+    }
+}
 
 /**
  * Everything the app remembers on this phone (iOS: UserDefaults), the same choices as the Android app: the city,
@@ -40,6 +52,11 @@ class Prefs(private val s: Settings = Settings()) {
     fun setActiveCity(city: City) {
         _activeCity.value = city
         s.putString(KEY_LAST_CITY, city.id)
+        showSaved(city)
+    }
+
+    /** Puts what's stored for [city] on screen. */
+    private fun showSaved(city: City) {
         _home.value = readHome(city)
         _favStops.value = readList(key(KEY_FAV_STOPS, city))
         _favRoutes.value = readList(key(KEY_FAV_ROUTES, city))
@@ -53,8 +70,11 @@ class Prefs(private val s: Settings = Settings()) {
     val home: StateFlow<HomePlace?> = _home.asStateFlow()
 
     fun setHome(place: HomePlace?) {
-        val c = _activeCity.value
         _home.value = place
+        writeHome(_activeCity.value, place)
+    }
+
+    private fun writeHome(c: City, place: HomePlace?) {
         if (place == null) {
             listOf(KEY_HOME_LAT, KEY_HOME_LON, KEY_HOME_LABEL).forEach { s.remove(key(it, c)) }
         } else {
@@ -160,19 +180,11 @@ class Prefs(private val s: Settings = Settings()) {
     }
 
     private fun readPlaces(city: City): List<SavedPlace> = runCatching {
-        Json.parseToJsonElement(s.getString(key(KEY_PLACES, city), "[]")).jsonArray.objects().map {
-            SavedPlace(it.str("id"), it.str("name"), it.dbl("lat"), it.dbl("lon"), it.str("address"))
-        }
+        SavedPlace.listFromJson(Json.parseToJsonElement(s.getString(key(KEY_PLACES, city), "[]")).jsonArray)
     }.getOrDefault(emptyList())
 
-    private fun writePlaces(items: List<SavedPlace>) {
-        val json = JsonArray(items.map { p ->
-            buildJsonObject {
-                put("id", p.id); put("name", p.name); put("lat", p.lat); put("lon", p.lon); put("address", p.address)
-            }
-        })
-        s.putString(key(KEY_PLACES, _activeCity.value), json.toString())
-    }
+    private fun writePlaces(items: List<SavedPlace>) =
+        s.putString(key(KEY_PLACES, _activeCity.value), SavedPlace.listToJson(items).toString())
 
     // ---- saved journeys -----------------------------------------------------------------------------------
     private val _journeys = MutableStateFlow(readJourneys(_activeCity.value))
@@ -193,6 +205,47 @@ class Prefs(private val s: Settings = Settings()) {
         _journeys.value = list
         s.putString(key(KEY_JOURNEYS, _activeCity.value), SavedJourney.listToJson(list))
     }
+
+    // ---- backup (see Backup) ------------------------------------------------------------------------------
+    /** Home, destinations, journeys and favourites, for every city that has any. */
+    fun savedItems(): SavedItems = SavedItems(
+        City.entries.associate { c ->
+            c.id to CityItems(
+                readHome(c), readList(key(KEY_FAV_STOPS, c)), readList(key(KEY_FAV_ROUTES, c)), readPlaces(c), readJourneys(c),
+            )
+        }.filterValues { !it.isEmpty }
+    )
+
+    /** Replaces home, destinations, journeys and favourites in the cities [items] has. */
+    fun putSavedItems(items: SavedItems) {
+        items.cities.forEach { (id, saved) ->
+            val c = City.byId(id) ?: return@forEach
+            writeHome(c, saved.home)
+            writeList(key(KEY_FAV_STOPS, c), saved.stops)
+            writeList(key(KEY_FAV_ROUTES, c), saved.routes)
+            s.putString(key(KEY_PLACES, c), SavedPlace.listToJson(saved.places).toString())
+            s.putString(key(KEY_JOURNEYS, c), SavedJourney.listToJson(saved.journeys))
+        }
+        showSaved(_activeCity.value)
+    }
+
+    var backupOn: Boolean
+        get() = s.getBoolean(KEY_BACKUP_ON, false)
+        set(v) = s.putBoolean(KEY_BACKUP_ON, v)
+
+    /** When this phone last saved a backup (epoch seconds), or 0. */
+    var backupSavedAt: Long
+        get() = s.getLong(KEY_BACKUP_SAVED_AT, 0L)
+        set(v) = s.putLong(KEY_BACKUP_SAVED_AT, v)
+
+    /** What this phone last saved, to tell whether anything has changed since. */
+    var backupContent: String
+        get() = s.getString(KEY_BACKUP_CONTENT, "")
+        set(v) = s.putString(KEY_BACKUP_CONTENT, v)
+
+    /** Tells this installation's backups from another phone's. Only ever stored in the user's own backup. */
+    val backupDevice: String
+        get() = s.getStringOrNull(KEY_BACKUP_DEVICE) ?: newId().also { s.putString(KEY_BACKUP_DEVICE, it) }
 
     // ---- map ----------------------------------------------------------------------------------------------
     /** The map also shows live Irish Rail trains. */
@@ -220,6 +273,10 @@ class Prefs(private val s: Settings = Settings()) {
         private const val KEY_CYCLE_HIRE = "cycle_hire_bike"
         private const val KEY_PLACES = "saved_places"
         private const val KEY_JOURNEYS = "journeys"
+        private const val KEY_BACKUP_ON = "backup_on"
+        private const val KEY_BACKUP_SAVED_AT = "backup_saved_at"
+        private const val KEY_BACKUP_CONTENT = "backup_content"
+        private const val KEY_BACKUP_DEVICE = "backup_device"
         private const val KEY_SHOW_TRAINS = "show_trains"
         private const val KEY_SHOW_BIKES = "show_bikes"
     }
