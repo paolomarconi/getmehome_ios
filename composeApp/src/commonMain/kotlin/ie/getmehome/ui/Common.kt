@@ -146,6 +146,13 @@ val DirectionsIcon: ImageVector = materialIcon(
 val SwapIcon: ImageVector = materialIcon(
     "Swap", "M16,17.01V10h-2v7.01h-3L15,21l4,-3.99h-3zM9,3L5,6.99h3V14h2V6.99h3L9,3z",
 )
+/** Someone at a map pin: "Share my trip". */
+val TripIcon: ImageVector = materialIcon(
+    "Trip",
+    "M12,2C7.59,2 4,5.59 4,10c0,5.57 6.96,11.34 7.26,11.58L12,22.19l0.74,-0.61C13.04,21.34 20,15.57 20,10C20,5.59 16.41,2 12,2z" +
+        "M12,4c1.1,0 2,0.9 2,2s-0.9,2 -2,2 -2,-0.9 -2,-2S10.9,4 12,4z" +
+        "M12,14c-1.67,0 -3.14,-0.85 -4,-2.15c0.02,-1.32 2.67,-2.05 4,-2.05s3.98,0.73 4,2.05C15.14,13.15 13.67,14 12,14z",
+)
 val ClockIcon: ImageVector = materialIcon(
     "Clock",
     "M11.99,2C6.47,2 2,6.48 2,12s4.47,10 9.99,10C17.52,22 22,17.52 22,12S17.52,2 11.99,2zM12,20c-4.42,0 -8,-3.58 -8,-8s3.58,-8 8,-8" +

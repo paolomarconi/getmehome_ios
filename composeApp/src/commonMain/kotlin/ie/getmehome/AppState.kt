@@ -4,6 +4,7 @@ import ie.getmehome.data.City
 import ie.getmehome.data.Prefs
 import ie.getmehome.data.Stadia
 import ie.getmehome.data.TransitRepository
+import ie.getmehome.data.TripSharing
 import ie.getmehome.platform.currentLocation
 
 /** The app's long-lived objects (one of each), like DubTrackApp on Android. */
@@ -12,6 +13,8 @@ object AppState {
     val repo = TransitRepository()
     /** Cycling routes and walks with preferences. */
     val stadia = Stadia()
+    /** "Share my trip": lets someone follow this phone for 30 or 60 minutes. */
+    val tripSharing = TripSharing()
 
     init {
         repo.onRoutesLoaded = prefs::upgradeFavRoutes

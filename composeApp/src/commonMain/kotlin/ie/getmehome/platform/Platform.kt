@@ -35,6 +35,26 @@ expect fun reduceMotion(): Boolean
 /** Opens a web page in the browser. */
 expect fun openUrl(url: String)
 
+/** Offers [text] to the phone's own share sheet (Messages, WhatsApp, Mail...). */
+expect fun shareText(text: String)
+
+/** Where the phone is. [ageSeconds]: how long ago it was there. */
+data class Fix(val at: LatLon, val accuracyM: Int, val ageSeconds: Long)
+
+/**
+ * Reports the phone's position every few seconds until [stopFollowing], also with the screen off or in another app
+ * (iOS shows its blue location sign meanwhile). Call it with the app on screen and location already allowed.
+ * [onRefused]: location was switched off for the app.
+ */
+expect fun followLocation(onFix: (Fix) -> Unit, onRefused: () -> Unit)
+expect fun stopFollowing()
+
+/** The phone's own cryptography, for TripCrypto. */
+expect fun randomBytes(count: Int): ByteArray
+/** AES-256-CBC with PKCS#7 padding. */
+expect fun aesCbcEncrypt(key: ByteArray, iv: ByteArray, message: ByteArray): ByteArray
+expect fun hmacSha256(key: ByteArray, message: ByteArray): ByteArray
+
 /** A pin to show on the map, besides stops and vehicles (e.g. the destination). */
 data class MapPin(val lat: Double, val lon: Double, val title: String)
 
