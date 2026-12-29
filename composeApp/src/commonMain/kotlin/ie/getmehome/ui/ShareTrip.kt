@@ -112,8 +112,14 @@ private fun ShareTripPanel(about: TripAbout, onDismiss: () -> Unit) {
                 val here = startHere(AppState.prefs.activeCity.value)
                 if (here == null) { problem = NO_LOCATION; starting = false; return@launch }
                 val trip = AppState.tripSharing.start(minutes, about.with(title, destination), here)
-                onDismiss()
-                sendTripLink(trip)
+                if (sendTripLink(trip)) {
+                    onDismiss()
+                } else {
+                    // Without the link nobody can follow, so don't go on sending the position.
+                    AppState.tripSharing.end(arrived = false)
+                    problem = "Couldn't open the share options, so your trip isn't being shared. Try again."
+                    starting = false
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -258,5 +264,5 @@ fun TripBanner() {
     }
 }
 
-private fun sendTripLink(trip: SharedTrip) =
+private fun sendTripLink(trip: SharedTrip): Boolean =
     shareText(trip.about.invitation(trip.link, Time.clock(trip.endsAtHere)))

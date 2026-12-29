@@ -32,6 +32,9 @@ import platform.Foundation.NSError
 import platform.Foundation.timeIntervalSinceNow
 import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIApplication
+import platform.UIKit.UIWindow
+import platform.UIKit.UIWindowLevelNormal
+import platform.UIKit.UIWindowScene
 import platform.darwin.NSObject
 import platform.posix.size_tVar
 
@@ -93,10 +96,18 @@ actual fun stopFollowing() {
     follower = null
 }
 
-actual fun shareText(text: String) {
-    var top = UIApplication.sharedApplication.keyWindow?.rootViewController ?: return
+/**
+ * Shown from the app's main window, not the key window: Compose puts panels and dialogs in a window of their own, above the
+ * normal level, and takes it away when they close. A share sheet opened from there would vanish with the panel.
+ */
+actual fun shareText(text: String): Boolean {
+    val main = UIApplication.sharedApplication.connectedScenes.filterIsInstance<UIWindowScene>()
+        .flatMap { it.windows.filterIsInstance<UIWindow>() }
+        .firstOrNull { it.windowLevel == UIWindowLevelNormal && !it.hidden && it.rootViewController != null }
+    var top = main?.rootViewController ?: return false
     while (true) top = top.presentedViewController ?: break
     top.presentViewController(UIActivityViewController(activityItems = listOf(text), applicationActivities = null), animated = true, completion = null)
+    return true
 }
 
 @OptIn(ExperimentalForeignApi::class)

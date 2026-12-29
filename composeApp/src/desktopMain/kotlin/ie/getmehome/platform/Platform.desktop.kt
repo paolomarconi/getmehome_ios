@@ -71,8 +71,9 @@ actual fun openUrl(url: String) {
 }
 
 /** No share sheet on the desktop: the text goes to the clipboard. */
-actual fun shareText(text: String) {
+actual fun shareText(text: String): Boolean {
     Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
+    return true
 }
 
 /** No GPS on the desktop, so trips can be tried with a slow walk away from the city centre. */
