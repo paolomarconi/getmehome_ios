@@ -7,7 +7,7 @@ The Android app is separate and unchanged (`E:\pmarconi\android\getmehome`).
 You don't need a Mac. Codemagic builds the app on one of its Macs and sends it to TestFlight, and you
 install it on an iPhone from the TestFlight app.
 
-## What's in it (version 1)
+## What's in it
 
 | Tab | What it does |
 |---|---|
@@ -15,12 +15,20 @@ install it on an iPhone from the TestFlight app.
 | Search | Routes and stops by name or number |
 | Home | Opening it plans the way home; or plan to anywhere (Apple Maps place search), now or for a later time, in every city; walking directions, well lit or without steps if you prefer; the cycling route, on your bike or a hire bike |
 | Saved | Destinations, planned journeys, favourite stops and routes, over the city artwork |
-| Settings | City dropdown (or nearest city), fare type, the city's fares, send feedback, privacy policy |
+| Settings | City dropdown (or nearest city), fare type, the city's fares, send feedback, tips, privacy policy |
 
 A flashing orange loudhailer marks any route, stop or planned journey with a service announcement; tap it for the details.
 The announcements come from the server (`/v1/.../announcements`), and there are none for Belfast.
 
-Not in version 1 (Android only for now): tip jar, usage stats and crash logs.
+"Share my trip" (on a planned journey or the map) sends someone a private link to follow you for 30 or 60 minutes. It keeps
+going with the screen off: that's the `location` background mode in `Info.plist`, and the blue sign iOS shows. The server and
+the page the link opens are in the Android repository (`server/app/trips.py`).
+
+Not on iPhone yet (Android only for now): usage stats and crash logs.
+
+Settings has a tip card ("Buy me a coffee"), paid through Apple's in-app purchase. It needs three **consumable** products in App Store
+Connect with the ids `GetMeHomeSmall`, `GetMeHomeMed` and `GetMeHomeLge`; their names and prices come from there. Until they exist the card says
+tips aren't available. The desktop test window shows example prices and charges nothing.
 
 ## Folders
 
@@ -111,7 +119,8 @@ When it's green, wait 10–30 minutes for Apple's processing, then in App Store 
 
 Every upload gets a higher build number automatically (1000 + Codemagic's build count). If you delete the app from
 Codemagic and add it again the count restarts, so raise the 1000 in `codemagic.yaml` first. The version number is
-`APP_VERSION` in the same file.
+`APP_VERSION` in the same file, `MARKETING_VERSION` in `iosApp/project.yml` and `VERSION` in `ApiClient.kt` (shown in Settings): raise all
+three after each App Store release, because Apple takes no more uploads under a released version number.
 
 ## 8. Publishing on the App Store (later)
 

@@ -25,7 +25,11 @@
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.navigation</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Your location is used to show the stops around you and to plan the way home from where you are.</string>
+	<string>Your location is used to show the stops around you and to plan the way home from where you are. If you choose to share a trip, it also shows where you are to the person you send the link to, until the time you set.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>CADisableMinimumFrameDurationOnPhone</key>

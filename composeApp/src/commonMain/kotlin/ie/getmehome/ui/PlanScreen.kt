@@ -54,6 +54,7 @@ import ie.getmehome.data.LegView
 import ie.getmehome.data.PlanResult
 import ie.getmehome.data.SavedPlace
 import ie.getmehome.data.Time
+import ie.getmehome.data.TripAbout
 import ie.getmehome.data.newId
 import ie.getmehome.platform.currentLocation
 import ie.getmehome.platform.describePlace
@@ -263,6 +264,8 @@ private fun JourneyCard(o: JourneyOption, destinationName: String, nav: Navigato
                         }
                     }
                 }
+                // Only for a trip that's about to start: not one planned for later.
+                if (o.rides > 0 && leaveIn < 60) ShareTripButton(TripAbout.of(o, destinationName))
             } else {
                 Text("Tap for step-by-step", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

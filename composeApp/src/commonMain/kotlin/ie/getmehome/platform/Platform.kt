@@ -9,6 +9,7 @@ import ie.getmehome.data.MapBox
 import ie.getmehome.data.Place
 import ie.getmehome.data.RailTrain
 import ie.getmehome.data.StopInfo
+import ie.getmehome.data.TipJar
 import ie.getmehome.data.VehicleInfo
 import ie.getmehome.ui.VehicleLook
 
@@ -34,6 +35,26 @@ expect fun reduceMotion(): Boolean
 
 /** Opens a web page in the browser. */
 expect fun openUrl(url: String)
+
+/** Offers [text] to the phone's own share sheet (Messages, WhatsApp, Mail...). False if it couldn't be opened. */
+expect fun shareText(text: String): Boolean
+
+/** Where the phone is. [ageSeconds]: how long ago it was there. */
+data class Fix(val at: LatLon, val accuracyM: Int, val ageSeconds: Long)
+
+/**
+ * Reports the phone's position every few seconds until [stopFollowing], also with the screen off or in another app
+ * (iOS shows its blue location sign meanwhile). Call it with the app on screen and location already allowed.
+ * [onRefused]: location was switched off for the app.
+ */
+expect fun followLocation(onFix: (Fix) -> Unit, onRefused: () -> Unit)
+expect fun stopFollowing()
+
+/** The phone's own cryptography, for TripCrypto. */
+expect fun randomBytes(count: Int): ByteArray
+/** AES-256-CBC with PKCS#7 padding. */
+expect fun aesCbcEncrypt(key: ByteArray, iv: ByteArray, message: ByteArray): ByteArray
+expect fun hmacSha256(key: ByteArray, message: ByteArray): ByteArray
 
 /** A pin to show on the map, besides stops and vehicles (e.g. the destination). */
 data class MapPin(val lat: Double, val lon: Double, val title: String)
@@ -75,3 +96,12 @@ expect fun TransitMap(
 /** A still picture of a route on the map, fitted to its line. It ignores touches, so the page scrolls past it. */
 @Composable
 expect fun RouteMap(line: List<LatLon>, modifier: Modifier)
+
+/** The shop that sells the tips (the App Store on iPhone). It reports back to the [TipJar] it was made with. */
+expect class TipStore(jar: TipJar) {
+    /** Looks up the products' names and prices. */
+    fun load(productIds: List<String>)
+
+    /** Opens the payment sheet for a product that [load] found. */
+    fun buy(productId: String)
+}

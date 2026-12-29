@@ -16,19 +16,20 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 
-class ApiException(message: String) : Exception(message)
+/** [code]: the HTTP status, or 0 if the request never got that far. */
+class ApiException(message: String, val code: Int = 0) : Exception(message)
 
 /** The same server as the Android app. */
 object AppConfig {
     const val API_URL = "https://dubtrack-api-n3bcjrk2za-ew.a.run.app"
     const val PRIVACY_URL = "$API_URL/privacy"
     const val WEBSITE_URL = API_URL
-    const val VERSION = "1.0"
+    const val VERSION = "1.1"
     const val FEEDBACK_EMAIL = "plinketyplonkdev@gmail.com"  // also on the privacy page
 }
 
 /** Thin JSON client for the Get Me Home! server. */
-class ApiClient(private val baseUrl: String = AppConfig.API_URL) {
+class ApiClient(val baseUrl: String = AppConfig.API_URL) {
     private val http = HttpClient {
         expectSuccess = false
         install(HttpTimeout) {
@@ -77,7 +78,8 @@ class ApiClient(private val baseUrl: String = AppConfig.API_URL) {
                     429 -> "Server is busy - try again in a moment"
                     503 -> "The server is loading the timetable - try again shortly"
                     else -> "Server error (HTTP $code)"
-                }
+                },
+                code,
             )
         }
         return Json.parseToJsonElement(text).jsonObject
