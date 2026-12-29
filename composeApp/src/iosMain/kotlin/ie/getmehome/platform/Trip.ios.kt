@@ -30,6 +30,8 @@ import platform.CoreLocation.kCLAuthorizationStatusNotDetermined
 import platform.CoreLocation.kCLLocationAccuracyBest
 import platform.Foundation.NSError
 import platform.Foundation.timeIntervalSinceNow
+import platform.LinkPresentation.LPLinkMetadata
+import platform.UIKit.UIActivityItemSourceProtocol
 import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIApplication
 import platform.UIKit.UIWindow
@@ -96,17 +98,32 @@ actual fun stopFollowing() {
     follower = null
 }
 
+/** The message, with a title for the apps that have one (Mail's subject) and for the top of the share sheet. */
+private class Message(private val text: String, private val subject: String) : NSObject(), UIActivityItemSourceProtocol {
+    override fun activityViewControllerPlaceholderItem(activityViewController: UIActivityViewController): Any = text
+
+    @ObjCSignatureOverride
+    override fun activityViewController(activityViewController: UIActivityViewController, itemForActivityType: String?): Any? = text
+
+    @ObjCSignatureOverride
+    override fun activityViewController(activityViewController: UIActivityViewController, subjectForActivityType: String?): String = subject
+
+    @OptIn(ExperimentalForeignApi::class)
+    override fun activityViewControllerLinkMetadata(activityViewController: UIActivityViewController): objcnames.classes.LPLinkMetadata? =
+        LPLinkMetadata().apply { setTitle(subject) } as objcnames.classes.LPLinkMetadata  // UIKit's name for the same class
+}
+
 /**
  * Shown from the app's main window, not the key window: Compose puts panels and dialogs in a window of their own, above the
  * normal level, and takes it away when they close. A share sheet opened from there would vanish with the panel.
  */
-actual fun shareText(text: String): Boolean {
+actual fun shareText(text: String, subject: String): Boolean {
     val main = UIApplication.sharedApplication.connectedScenes.filterIsInstance<UIWindowScene>()
         .flatMap { it.windows.filterIsInstance<UIWindow>() }
         .firstOrNull { it.windowLevel == UIWindowLevelNormal && !it.hidden && it.rootViewController != null }
     var top = main?.rootViewController ?: return false
     while (true) top = top.presentedViewController ?: break
-    top.presentViewController(UIActivityViewController(activityItems = listOf(text), applicationActivities = null), animated = true, completion = null)
+    top.presentViewController(UIActivityViewController(activityItems = listOf(Message(text, subject)), applicationActivities = null), animated = true, completion = null)
     return true
 }
 

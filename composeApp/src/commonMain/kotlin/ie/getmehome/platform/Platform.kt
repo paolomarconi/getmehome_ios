@@ -36,8 +36,8 @@ expect fun reduceMotion(): Boolean
 /** Opens a web page in the browser. */
 expect fun openUrl(url: String)
 
-/** Offers [text] to the phone's own share sheet (Messages, WhatsApp, Mail...). False if it couldn't be opened. */
-expect fun shareText(text: String): Boolean
+/** Offers [text] to the phone's own share sheet (Messages, WhatsApp, Mail...), with [subject] as its title. False if it couldn't be opened. */
+expect fun shareText(text: String, subject: String): Boolean
 
 /** Where the phone is. [ageSeconds]: how long ago it was there. */
 data class Fix(val at: LatLon, val accuracyM: Int, val ageSeconds: Long)

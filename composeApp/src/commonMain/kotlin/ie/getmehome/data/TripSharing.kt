@@ -230,6 +230,10 @@ class TripSharing(private val api: ApiClient = ApiClient(), private val s: Setti
         private val SEND_EVERY = 14.seconds
         private val RETRY = 5.seconds
 
+        /** The title of the email or post the link goes out in. The link itself is only in the message. */
+        fun subject(name: String): String =
+            if (name.isBlank()) "I'm sharing my journey from Get Me Home!" else "${name.trim()} is sharing their journey from Get Me Home!"
+
         /** 60 minutes when the journey would run past 25, otherwise 30. */
         fun suggestedMinutes(due: Long?, now: Long = Time.nowEpoch()): Int = if (due != null && due - now > 25 * 60) 60 else 30
     }
