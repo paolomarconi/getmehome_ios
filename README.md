@@ -20,6 +20,10 @@ install it on an iPhone from the TestFlight app.
 A flashing orange loudhailer marks any route, stop or planned journey with a service announcement; tap it for the details.
 The announcements come from the server (`/v1/.../announcements`), and there are none for Belfast.
 
+"Share my trip" (on a planned journey or the map) sends someone a private link to follow you for 30 or 60 minutes. It keeps
+going with the screen off: that's the `location` background mode in `Info.plist`, and the blue sign iOS shows. The server and
+the page the link opens are in the Android repository (`server/app/trips.py`).
+
 Not in version 1 (Android only for now): tip jar, usage stats and crash logs.
 
 ## Folders

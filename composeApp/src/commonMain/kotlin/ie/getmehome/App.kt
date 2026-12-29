@@ -50,6 +50,7 @@ import ie.getmehome.ui.SearchTab
 import ie.getmehome.ui.ServerErrorBanner
 import ie.getmehome.ui.SettingsTab
 import ie.getmehome.ui.StopScreen
+import ie.getmehome.ui.TripBanner
 import kotlinx.coroutines.delay
 
 enum class Tab(val label: String, val icon: ImageVector) {
@@ -110,6 +111,7 @@ class Navigator {
 @Composable
 fun App() {
     val nav = androidx.compose.runtime.remember { Navigator() }
+    LaunchedEffect(Unit) { AppState.tripSharing.resume() }
     LaunchedEffect(Unit) { AppState.chooseCityAtLaunch() }
     // Service announcements for the whole city, every five minutes while the app is open (and on a refresh or new city).
     val version by AppState.repo.version.collectAsState()
@@ -139,6 +141,7 @@ fun App() {
         ) { padding ->
             // imePadding: the keyboard shrinks the page instead of covering address suggestions.
             Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
+              TripBanner()
               ServerErrorBanner()
               Box(Modifier.fillMaxWidth().weight(1f)) {
                 when (val top = nav.stack.lastOrNull()) {

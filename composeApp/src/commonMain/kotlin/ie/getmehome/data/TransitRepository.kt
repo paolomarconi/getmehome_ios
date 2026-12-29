@@ -1,6 +1,9 @@
 package ie.getmehome.data
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -155,6 +158,14 @@ class TransitRepository(private val api: ApiClient = ApiClient()) {
             path("stops", "in-box"),
             mapOf("south" to "${box.south}", "west" to "${box.west}", "north" to "${box.north}", "east" to "${box.east}"),
         ).arr("stops").objects().map { it.toStop() }
+    }
+
+    /** Routes to offer for "which one are you on?": those at the stops around here, nearest first, once each. */
+    suspend fun routesNear(here: LatLon): List<RouteInfo> {
+        val stops = stopsInBox(MapBox(south = here.lat - 0.0036, west = here.lon - 0.006, north = here.lat + 0.0036, east = here.lon + 0.006))  // about 400 m each way
+            .sortedBy { val x = (it.lon - here.lon) * 0.6; val y = it.lat - here.lat; x * x + y * y }
+            .take(8)
+        return offered(coroutineScope { stops.map { async { routesAtStop(it.gtfsId) } }.awaitAll() }.flatten())
     }
 
     suspend fun directions(routeGtfsId: String): List<Direction> = call(emptyList()) {
@@ -348,6 +359,13 @@ class TransitRepository(private val api: ApiClient = ApiClient()) {
     }
 
     companion object {
+        /** Once each by name, and at most ten buses, so a busy street doesn't hide the trams and trains. */
+        fun offered(nearestFirst: List<RouteInfo>): List<RouteInfo> {
+            val all = nearestFirst.distinctBy { it.mode to it.shortName }
+            val buses = all.filter { it.mode == TransitMode.BUS }.take(10).toSet()
+            return all.filter { it.mode != TransitMode.BUS || it in buses }
+        }
+
         private fun parseColor(hex: String?): Long? =
             hex?.trim()?.takeIf { it.length == 6 }?.toLongOrNull(16)?.let { 0xFF000000L or it }
 

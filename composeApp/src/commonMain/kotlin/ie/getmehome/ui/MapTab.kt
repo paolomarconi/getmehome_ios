@@ -64,6 +64,7 @@ import ie.getmehome.data.SavedJourney
 import ie.getmehome.data.StopInfo
 import ie.getmehome.data.Time
 import ie.getmehome.data.TransitMode
+import ie.getmehome.data.TripAbout
 import ie.getmehome.data.VehicleInfo
 import ie.getmehome.platform.MapFit
 import ie.getmehome.platform.MapLine
@@ -302,6 +303,12 @@ fun MapTab(nav: Navigator) {
             },
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 28.dp),
         ) { Icon(MyLocationIcon, contentDescription = "My location") }
+        // Names the bus only if one was tapped: the route on the map may not be the one they're on.
+        val tapped = (chosen as? Chosen.Vehicle)?.let { c -> vehicles.firstOrNull { it.id == c.id } }
+        ShareTripMapButton(
+            about = if (route != null && tapped != null) TripAbout.of(route, tapped.headsign) else TripAbout(),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 96.dp),
+        )
 
         // Bottom card for whatever was tapped or pressed
         val close = { chosen = null }

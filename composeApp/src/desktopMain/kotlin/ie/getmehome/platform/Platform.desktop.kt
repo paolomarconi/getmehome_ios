@@ -25,6 +25,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import ie.getmehome.AppState
 import ie.getmehome.data.BikeStation
 import ie.getmehome.data.LatLon
 import ie.getmehome.data.MapBox
@@ -35,7 +36,19 @@ import ie.getmehome.data.VehicleInfo
 import ie.getmehome.ui.VehicleLook
 import ie.getmehome.ui.VehiclePictures
 import java.awt.Desktop
+import java.awt.Toolkit
+import java.awt.datatransfer.StringSelection
 import java.net.URI
+import java.security.SecureRandom
+import javax.crypto.Cipher
+import javax.crypto.Mac
+import javax.crypto.spec.IvParameterSpec
+import javax.crypto.spec.SecretKeySpec
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.cos
 
 actual val platformName: String = "desktop"
@@ -56,6 +69,40 @@ actual fun reduceMotion(): Boolean = false
 actual fun openUrl(url: String) {
     runCatching { Desktop.getDesktop().browse(URI(url)) }
 }
+
+/** No share sheet on the desktop: the text goes to the clipboard. */
+actual fun shareText(text: String) {
+    Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
+}
+
+/** No GPS on the desktop, so trips can be tried with a slow walk away from the city centre. */
+private val walk = CoroutineScope(Dispatchers.Default)
+private var walking: Job? = null
+
+actual fun followLocation(onFix: (Fix) -> Unit, onRefused: () -> Unit) {
+    stopFollowing()
+    val city = AppState.prefs.activeCity.value
+    walking = walk.launch {
+        var step = 0
+        while (true) {
+            onFix(Fix(LatLon(city.lat + step++ * 0.0002, city.lon), 15, 0))
+            delay(5_000)
+        }
+    }
+}
+
+actual fun stopFollowing() { walking?.cancel(); walking = null }
+
+actual fun randomBytes(count: Int): ByteArray = ByteArray(count).also { SecureRandom().nextBytes(it) }
+
+actual fun aesCbcEncrypt(key: ByteArray, iv: ByteArray, message: ByteArray): ByteArray =
+    Cipher.getInstance("AES/CBC/PKCS5Padding").run {
+        init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), IvParameterSpec(iv))
+        doFinal(message)
+    }
+
+actual fun hmacSha256(key: ByteArray, message: ByteArray): ByteArray =
+    Mac.getInstance("HmacSHA256").run { init(SecretKeySpec(key, "HmacSHA256")); doFinal(message) }
 
 /** A stand-in for Apple Maps: lists the stops, trains and docks around the city centre so the rest of the app can be tried. */
 @OptIn(ExperimentalFoundationApi::class)
