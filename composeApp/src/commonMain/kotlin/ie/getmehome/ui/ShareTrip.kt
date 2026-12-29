@@ -96,6 +96,7 @@ private fun ShareTripPanel(about: TripAbout, onDismiss: () -> Unit) {
     var destination by remember { mutableStateOf(about.to?.let { if (it == "home") "Home" else it } ?: if (about.due == null) "Home" else "") }
     var title by remember { mutableStateOf(about.title) }
     var nearby by remember { mutableStateOf<List<RouteInfo>?>(null) }
+    var name by remember { mutableStateOf(AppState.prefs.tripName) }
     var starting by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
 
@@ -106,6 +107,7 @@ private fun ShareTripPanel(about: TripAbout, onDismiss: () -> Unit) {
     fun start() {
         starting = true
         problem = null
+        AppState.prefs.tripName = name
         scope.launch {
             try {
                 // Asks for location the first time.
@@ -139,6 +141,7 @@ private fun ShareTripPanel(about: TripAbout, onDismiss: () -> Unit) {
                 Text("Share my trip", style = MaterialTheme.typography.titleLarge)
             }
             Text("Send someone a link to follow you on a map. They don't need the app.")
+            NameField(name, { name = it }, enabled = !starting)
             DestinationField(destination, { destination = it }, enabled = !starting)
             RoutePicker(title, { title = it }, enabled = !starting, nearby, onFindNearby = null)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -149,13 +152,29 @@ private fun ShareTripPanel(about: TripAbout, onDismiss: () -> Unit) {
             problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             Button(enabled = !starting, modifier = Modifier.fillMaxWidth(), onClick = { start() }) { Text(if (starting) "Starting…" else "Choose who to send it to") }
             Text(
-                "Your message says the destination and route above, and anyone with the link sees them with your position. Sharing stops " +
-                    "by itself, and you can stop it at any time. Your position is encrypted, so we can't see it.",
+                "Your message says your name, the destination and the route above, and anyone with the link sees the last two with your " +
+                    "position. Sharing stops by itself, and you can stop it at any time. Your position is encrypted, so we can't see it.",
                 style = MaterialTheme.typography.bodySmall,
             )
             Text("This isn't an emergency service. If you're in danger, call 112 or 999.", style = MaterialTheme.typography.bodySmall)
         }
     }
+}
+
+/** Goes in the title of the email or post, and is kept on this phone for next time. */
+@Composable
+private fun NameField(value: String, onChange: (String) -> Unit, enabled: Boolean) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = { onChange(it.take(40)) },
+        enabled = enabled,
+        singleLine = true,
+        label = { Text("Your name (optional)") },
+        placeholder = { Text("So they know who it's from") },
+        trailingIcon = { if (value.isNotEmpty() && enabled) IconButton(onClick = { onChange("") }) { Icon(Icons.Filled.Clear, "Clear name") } },
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 /** "Where are you going?", filled in with Home unless a planned journey says otherwise. */
@@ -265,4 +284,4 @@ fun TripBanner() {
 }
 
 private fun sendTripLink(trip: SharedTrip): Boolean =
-    shareText(trip.about.invitation(trip.link, Time.clock(trip.endsAtHere)))
+    shareText(trip.about.invitation(trip.link, Time.clock(trip.endsAtHere)), TripSharing.subject(AppState.prefs.tripName))

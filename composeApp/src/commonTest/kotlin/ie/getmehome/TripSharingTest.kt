@@ -78,4 +78,9 @@ class TripSharingTest {
         val offered = TransitRepository.offered((1..14).map { route("$it", 3) } + route("1", 3, "other way") + route("Green", 0))
         assertEquals((1..10).map { "$it" } + "Green", offered.map { it.shortName })
     }
+
+    @Test fun theTitleSaysWhoAndHasNoLink() {
+        assertEquals("Aoife is sharing their journey from Get Me Home!", TripSharing.subject(" Aoife "))
+        assertEquals("I'm sharing my journey from Get Me Home!", TripSharing.subject(" "))
+    }
 }

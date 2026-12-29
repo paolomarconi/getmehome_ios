@@ -24,6 +24,11 @@ class Prefs(private val s: Settings = Settings()) {
 
     private fun key(base: String, city: City) = if (city == City.DUBLIN) base else "${base}_${city.id}"
 
+    /** The name in the title when a trip is shared ("Aoife is sharing their journey…"). Empty: none given. */
+    var tripName: String
+        get() = s.getString(KEY_TRIP_NAME, "")
+        set(v) { s.putString(KEY_TRIP_NAME, v.trim()) }
+
     // ---- city ---------------------------------------------------------------------------------------------
     private val _cityPreference = MutableStateFlow(s.getString(KEY_CITY_PREF, CITY_AUTO))
     /** "auto" = nearest city each time the app opens; otherwise a city id. */
@@ -207,6 +212,7 @@ class Prefs(private val s: Settings = Settings()) {
 
     companion object {
         const val CITY_AUTO = "auto"
+        private const val KEY_TRIP_NAME = "trip_name"
         private const val KEY_CITY_PREF = "city_preference"
         private const val KEY_LAST_CITY = "last_city"
         private const val KEY_HOME_LAT = "home_lat"

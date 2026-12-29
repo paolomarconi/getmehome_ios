@@ -71,7 +71,7 @@ actual fun openUrl(url: String) {
 }
 
 /** No share sheet on the desktop: the text goes to the clipboard. */
-actual fun shareText(text: String): Boolean {
+actual fun shareText(text: String, subject: String): Boolean {
     Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
     return true
 }
