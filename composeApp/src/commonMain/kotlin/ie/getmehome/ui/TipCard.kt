@@ -26,9 +26,9 @@ import ie.getmehome.resources.tip_sandwich
 import org.jetbrains.compose.resources.painterResource
 
 private val pictures = mapOf(
-    "tip_small" to Res.drawable.tip_coffee,
-    "tip_medium" to Res.drawable.tip_sandwich,
-    "tip_large" to Res.drawable.tip_lunch,
+    "GetMeHomeSmall" to Res.drawable.tip_coffee,
+    "GetMeHomeMed" to Res.drawable.tip_sandwich,
+    "GetMeHomeLge" to Res.drawable.tip_lunch,
 )
 
 /** "Buy me a coffee": optional tips through the App Store that help pay for the server. */
