@@ -9,8 +9,8 @@ import kotlin.test.assertIs
 
 class TipJarTest {
     private val jar = TipJar()
-    private val small = Tip("tip_small", "Coffee Tip", "€1")
-    private val large = Tip("tip_large", "Lunch Tip", "€3")
+    private val small = Tip("GetMeHomeSmall", "Coffee Tip", "€1")
+    private val large = Tip("GetMeHomeLge", "Lunch Tip", "€3")
 
     @Test fun showsTipsSmallestFirstAndSkipsMissingOnes() {
         jar.onLoaded(listOf(large, Tip("something_else", "Other", "€9"), small))

@@ -27,7 +27,7 @@ the page the link opens are in the Android repository (`server/app/trips.py`).
 Not on iPhone yet (Android only for now): usage stats and crash logs.
 
 Settings has a tip card ("Buy me a coffee"), paid through Apple's in-app purchase. It needs three **consumable** products in App Store
-Connect with the ids `tip_small`, `tip_medium` and `tip_large`; their names and prices come from there. Until they exist the card says
+Connect with the ids `GetMeHomeSmall`, `GetMeHomeMed` and `GetMeHomeLge`; their names and prices come from there. Until they exist the card says
 tips aren't available. The desktop test window shows example prices and charges nothing.
 
 ## Folders

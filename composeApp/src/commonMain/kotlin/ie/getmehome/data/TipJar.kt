@@ -15,7 +15,7 @@ data class Tip(val productId: String, val title: String, val price: String)
 class TipJar(openStore: (TipJar) -> TipStore = ::TipStore) {
     companion object {
         /** Smallest first, the order they're shown in. */
-        val PRODUCTS = listOf("tip_small", "tip_medium", "tip_large")
+        val PRODUCTS = listOf("GetMeHomeSmall", "GetMeHomeMed", "GetMeHomeLge")
     }
 
     sealed interface Status {
