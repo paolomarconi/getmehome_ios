@@ -24,7 +24,7 @@ object AppConfig {
     const val API_URL = "https://dubtrack-api-n3bcjrk2za-ew.a.run.app"
     const val PRIVACY_URL = "$API_URL/privacy"
     const val WEBSITE_URL = API_URL
-    const val VERSION = "1.0"
+    const val VERSION = "1.1"
     const val FEEDBACK_EMAIL = "plinketyplonkdev@gmail.com"  // also on the privacy page
 }
 

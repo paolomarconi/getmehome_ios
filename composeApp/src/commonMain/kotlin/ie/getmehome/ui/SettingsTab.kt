@@ -56,6 +56,7 @@ fun SettingsTab() {
             CityCard()
             FaresCard(city, fare)
             FeedbackCard(city)
+            TipCard()
             ExpandingCard("About") {
                 Text("Get Me Home! ${AppConfig.VERSION} for iPhone", style = MaterialTheme.typography.bodyMedium)
                 Text(city.dataCredit, style = MaterialTheme.typography.bodySmall)
