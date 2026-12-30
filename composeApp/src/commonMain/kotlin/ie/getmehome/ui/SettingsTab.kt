@@ -6,15 +6,21 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
@@ -34,12 +40,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ie.getmehome.AppState
 import ie.getmehome.data.AppConfig
+import ie.getmehome.data.AppInvite
 import ie.getmehome.data.City
 import ie.getmehome.data.CityFares
 import ie.getmehome.data.FareCategory
 import ie.getmehome.data.Prefs
 import ie.getmehome.platform.deviceDetails
 import ie.getmehome.platform.openUrl
+import ie.getmehome.platform.shareText
 import io.ktor.http.encodeURLParameter
 import kotlinx.coroutines.launch
 
@@ -53,6 +61,7 @@ fun SettingsTab() {
     ) {
         Text("Settings", style = MaterialTheme.typography.headlineSmall)
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            ShareAppCard()
             CityCard()
             FaresCard(city, fare)
             FeedbackCard(city)
@@ -130,6 +139,21 @@ private fun CityCard() {
         if (chosen == null) {
             Text("Picked from your location each time the app opens", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** "Share the app": sends the App Store link through the phone's own share sheet. First on the page and in colour, to stand out. */
+@Composable
+private fun ShareAppCard() {
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Share the app", style = MaterialTheme.typography.titleMedium)
+            Text("Know someone who'd find Get Me Home! useful? Send them a link to download it.", style = MaterialTheme.typography.bodyMedium)
+            Button(onClick = { shareText(AppInvite.message, AppInvite.SUBJECT) }, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Filled.Share, null, Modifier.size(18.dp))
+                Text("Share the app", Modifier.padding(start = 8.dp))
+            }
         }
     }
 }
