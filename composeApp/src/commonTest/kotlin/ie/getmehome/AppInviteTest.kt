@@ -10,7 +10,7 @@ class AppInviteTest {
     @Test
     fun carriesTheStoreLinkAndTheWebsite() {
         val text = AppInvite.message
-        assertTrue("https://apps.apple.com/app/id6851111853\n" in text, text)
+        assertTrue("https://apps.apple.com/ie/app/id6851111853\n" in text, text)
         assertTrue(text.endsWith(AppConfig.WEBSITE_URL), text)
         assertFalse("Android" in text || "Google" in text, text)
     }

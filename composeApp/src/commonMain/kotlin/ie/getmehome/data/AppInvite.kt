@@ -3,8 +3,8 @@ package ie.getmehome.data
 /** What "Share the app" in Settings sends. Not to be confused with [TripSharing], which shares where you are. */
 object AppInvite {
     const val SUBJECT = "Get Me Home! app"
-    /** No country in the link, so it opens in the reader's own App Store. */
-    const val APP_STORE = "https://apps.apple.com/app/id6851111853"
+    /** The Irish listing, as on the website. Without a country the link means the US store, where the app isn't listed: page not found. */
+    const val APP_STORE = "https://apps.apple.com/ie/app/id6851111853"
 
     /**
      * Friends with another kind of phone get the website, which links to every store: Apple's review rules
