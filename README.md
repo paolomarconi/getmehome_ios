@@ -15,7 +15,7 @@ install it on an iPhone from the TestFlight app.
 | Search | Routes and stops by name or number |
 | Home | Opening it plans the way home; or plan to anywhere (Apple Maps place search), now or for a later time, in every city; walking directions, well lit or without steps if you prefer; the cycling route, on your bike or a hire bike |
 | Saved | Destinations, planned journeys, favourite stops and routes, over the city artwork |
-| Settings | City dropdown (or nearest city), fare type, the city's fares, send feedback, tips, privacy policy |
+| Settings | City dropdown (or nearest city), fare type, the city's fares, share the app, send feedback, tips, privacy policy |
 
 A flashing orange loudhailer marks any route, stop or planned journey with a service announcement; tap it for the details.
 The announcements come from the server (`/v1/.../announcements`), and there are none for Belfast.
