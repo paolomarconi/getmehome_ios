@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
@@ -118,18 +117,24 @@ fun PlanFromHere(
         result = if (from == null) PlanResult(emptyList(), message = NO_LOCATION) else AppState.repo.plan(from, to, fare)
         start = from
     }
+    val roller = rememberJourneyRoller(result, result?.options.orEmpty(), leaveNow = true) { later, than ->
+        start?.let { AppState.repo.planMore(it, to, fare, emptySet(), later, than) }.orEmpty()
+    }
 
     Refreshable(onRefresh = { onRefresh() }) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp)) {
             header()
-            journeyOptions(result, start, to, name, toHome, city, nav)
+            journeyOptions(result, roller, start, to, name, toHome, city, nav)
         }
     }
 }
 
-/** The ways to make a trip, or how finding them is going ([result] null = still working). [timeEpoch] null = leaving now. */
+/**
+ * The ways to make a trip, or how finding them is going ([result] null = still working). [timeEpoch] null = leaving now.
+ * [roller]: turns the best one to earlier and later journeys.
+ */
 fun LazyListScope.journeyOptions(
-    result: PlanResult?, from: LatLon?, to: LatLon?, name: String, toHome: Boolean, city: City, nav: Navigator,
+    result: PlanResult?, roller: JourneyRoller?, from: LatLon?, to: LatLon?, name: String, toHome: Boolean, city: City, nav: Navigator,
     timeEpoch: Long? = null, arriveBy: Boolean = false,
 ) {
     fun cycle() {
@@ -152,7 +157,9 @@ fun LazyListScope.journeyOptions(
             cycle()
         }
         else -> {
-            items(result.options, key = { it.id }) { option -> JourneyCard(option, if (toHome) "home" else name, nav) }
+            journeyCards(result.options, roller, timeEpoch.takeIf { arriveBy }) { option ->
+                JourneyCard(option, if (toHome) "home" else name, nav)
+            }
             cycle()
             item {
                 Text(

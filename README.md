@@ -13,7 +13,7 @@ install it on an iPhone from the TestFlight app.
 |---|---|
 | Map | Apple Maps with the stops in view, a route's live vehicles, Irish Rail trains, bike share docks and your position; hold a finger on a spot to go there, plan from or to it, or save it |
 | Search | Routes and stops by name or number |
-| Home | Opening it plans the way home; or plan to anywhere (Apple Maps place search), now or for a later time, in every city; walking directions, well lit or without steps if you prefer; the cycling route, on your bike or a hire bike |
+| Home | Opening it plans the way home; or plan to anywhere (Apple Maps place search), now or for a later time, in every city; a roller above the best option for earlier and later journeys; walking directions, well lit or without steps if you prefer; the cycling route, on your bike or a hire bike |
 | Saved | Destinations, planned journeys, favourite stops and routes, over the city artwork |
 | Settings | City dropdown (or nearest city), fare type, the city's fares, share the app, send feedback, tips, privacy policy |
 
