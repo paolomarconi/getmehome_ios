@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -270,11 +271,8 @@ class TransitRepository(private val api: ApiClient = ApiClient()) {
         timeEpoch: Long? = null, arriveBy: Boolean = false, modes: Set<TransitMode> = emptySet(),
     ): PlanResult = try {
         val body = buildJsonObject {
-            putJsonObject("from") { put("lat", from.lat); put("lon", from.lon) }
-            putJsonObject("to") { put("lat", to.lat); put("lon", to.lon) }
-            put("fareCategory", fare.name)
+            putTrip(from, to, fare, modes)
             if (timeEpoch != null) { put("time", timeEpoch); put("arriveBy", arriveBy) }
-            if (modes.isNotEmpty()) put("modes", JsonArray(modes.map { JsonPrimitive(it.serverName) }.distinct()))
         }
         val o = api.post(path("plan"), body)
         _error.value = null
@@ -287,6 +285,27 @@ class TransitRepository(private val api: ApiClient = ApiClient()) {
         throw e
     } catch (e: Exception) {
         PlanResult(emptyList(), message = e.message ?: "Can't reach the Get Me Home! server")
+    }
+
+    private fun JsonObjectBuilder.putTrip(from: LatLon, to: LatLon, fare: FareCategory, modes: Set<TransitMode>) {
+        putJsonObject("from") { put("lat", from.lat); put("lon", from.lon) }
+        putJsonObject("to") { put("lat", to.lat); put("lon", to.lon) }
+        put("fareCategory", fare.name)
+        if (modes.isNotEmpty()) put("modes", JsonArray(modes.map { JsonPrimitive(it.serverName) }.distinct()))
+    }
+
+    /**
+     * The next few journeys before [than] ([later] false: they arrive sooner) or after it, in time order. Empty when
+     * there are none left. Unlike [plan], throws when the server can't be reached.
+     */
+    suspend fun planMore(
+        from: LatLon, to: LatLon, fare: FareCategory, modes: Set<TransitMode>, later: Boolean, than: JourneyOption,
+    ): List<JourneyOption> {
+        val body = buildJsonObject {
+            putTrip(from, to, fare, modes)
+            put("later", later); put("leave", than.leaveEpoch); put("arrive", than.arriveEpoch)
+        }
+        return api.post(path("plan") + "more", body).arr("options").objects().map { it.toOption() }
     }
 
     private val walkCache = HashMap<String, WalkDirections>()

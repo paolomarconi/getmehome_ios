@@ -494,6 +494,11 @@ fun JourneyScreen(opened: SavedJourney, nav: Navigator) {
             else Planned(AppState.repo.plan(from, to, fare, time, arriveBy, journey.modes), from, to, time)
         }
     }
+    val roller = rememberJourneyRoller(planned, planned?.result?.options.orEmpty(), leaveNow = planned?.time == null) { later, than ->
+        val from = planned?.from
+        val to = planned?.to
+        if (from == null || to == null) emptyList() else AppState.repo.planMore(from, to, fare, journey.modes, later, than)
+    }
 
     Column(Modifier.fillMaxSize()) {
         TitleBar(journey.title, onBack = nav::back) {
@@ -512,7 +517,7 @@ fun JourneyScreen(opened: SavedJourney, nav: Navigator) {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp)) {
                 val toHome = journey.to?.kind == JourneyPoint.Kind.HOME
                 val name = journey.to?.takeIf { it.kind == JourneyPoint.Kind.PLACE }?.title ?: "your location"
-                journeyOptions(planned?.result, planned?.from, planned?.to, name, toHome, city, nav, planned?.time, arriveBy)
+                journeyOptions(planned?.result, roller, planned?.from, planned?.to, name, toHome, city, nav, planned?.time, arriveBy)
             }
         }
     }
